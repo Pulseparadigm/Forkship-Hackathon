@@ -24,6 +24,9 @@ export default defineConfig(({ mode }) => {
           target: env.FREELLMAPI_URL || 'http://localhost:3001',
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/llm/, ''),
+          // A real provider key goes in AI_API_KEY (no VITE_ prefix): the dev
+          // server adds it here, so it never reaches the browser or a build.
+          ...(env.AI_API_KEY ? { headers: { Authorization: `Bearer ${env.AI_API_KEY}` } } : {}),
         },
       },
     },

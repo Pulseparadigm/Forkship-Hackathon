@@ -81,7 +81,7 @@ The **Oracle** (`npc.oracle`, the purple NPC at the start of 2-1 and 2-3) is the
 - **Offline behaviour:** with no `VITE_AI_BASE_URL` in `.env.local`, the game makes **no network requests at all**: no console errors, and the authored lines are used. If an endpoint is configured but down, slow or returns garbage, the result is the same: authored lines and no crash or stall.
 - When live lines arrive, the Oracle's name tag changes to **"Oracle ◉ live"** so you can see it on screen.
 
-To try it: `cp .env.example .env.local`, fill in your OpenAI-compatible gateway (see [docs/AI.md](docs/AI.md)), and restart `npm run dev`. You can also open the page with `?ai=1` to force it on for a single session.
+To try it: `cp .env.example .env.local`, fill in your OpenAI-compatible gateway (see [docs/AI.md](docs/AI.md)), and restart `npm run dev`. A real provider key (Groq, OpenAI, ...) goes in `AI_API_KEY`, **without** the `VITE_` prefix: the dev proxy attaches it to `/llm` requests, so it never reaches the browser or a build. Tested live with Groq (`openai/gpt-oss-120b`). You can also open the page with `?ai=1` to force it on for a single session.
 
 Code: [src/ai/oracle.ts](src/ai/oracle.ts) (prompt, guard, cache) and the `npc.oracle` factory in [src/content/index.ts](src/content/index.ts).
 
