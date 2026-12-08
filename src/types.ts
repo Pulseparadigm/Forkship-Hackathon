@@ -107,4 +107,6 @@ export interface RunResult {
   deaths?: number;
   shards?: number;
   shardTotal?: number;
+  /** Score earned in this level alone (`score` is the whole run). */
+  levelScore?: number;
 }

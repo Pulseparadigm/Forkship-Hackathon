@@ -1,6 +1,6 @@
 # Decodify: QA report
 
-**Build:** `main`, after the QA fixes · **Date:** 2026-12-08 · **Result:** 11 bugs found, 11 fixed, all tests green.
+**Build:** `main`, after the QA fixes · **Date:** 2026-12-08 · **Result:** 23 bugs found over three rounds, 23 fixed, all tests green (58 end-to-end, 60 unit).
 
 ## Summary
 
@@ -37,6 +37,21 @@ All five levels were also completed **start to finish, in order**, by a separate
 | BUG-10 | Medium   | Ours                                | Leaving a level with the tuning panel open would suppress every hint toast afterwards. Other HUD fields could also point at destroyed objects from the previous level. | Reused `HudScene` instance kept `tuningOpen`, `phaseChip` and similar fields.                                                                                             | All per-level HUD fields are reset in `create()`.                                                                                                                                               | QA-28                               |
 | BUG-11 | Medium   | Starter                             | Press `R` once on the title, leave within 2.5 s and come back: a **single** `R` then erases all progress with no confirmation.                                         | `resetArmed` survived on the reused title scene, and the timer that disarms it is cancelled when the scene shuts down.                                                    | Reset `resetArmed` in `create()`.                                                                                                                                                               | QA-25                               |
 
+| BUG-12 | **High** | Starter | `R` (or pause → Restart) kept the coins and score from the abandoned attempt: unlimited score farming. | The run state was never rolled back on a restart. | `GameState` snapshots coins and score on level entry; a restart restores them (lives are not refunded). | QA-29, unit test |
+| BUG-13 | **High** | Starter | Pressing `R` during the final death skipped the game over and continued with 0 lives. | `R` was allowed during the death animation. | `R` is ignored while dying. | QA-30 |
+| BUG-14 | Medium | Starter | A hit that takes the last life left Pix controllable for a moment (could pause, or reach the goal with 0 lives). | Only falls set the `dying` state. | A last-life hit is a full death: Pix stops, then game over. | QA-31 |
+| BUG-15 | Medium | Starter | `↓` / `S` (drop through one-way platforms, listed in the official controls) did nothing. | The intent existed but was never used. | Drop-through implemented; holding it on solid ground is safe. | QA-32 |
+| BUG-16 | Medium | Starter | `W`, `Z`, `↑` did not confirm on Title / Level Select, as the official controls table says. | Only Enter/Space were bound. | All confirm keys bound. | QA-33 |
+| BUG-17 | **High** | Phaser 3.90 | Several key events inside one frame were dispatched again (Level Select skipped cards; the Esc that opened the pause menu could close it). Most likely on slow machines or while screen recording. | Phaser handles keys as they arrive but clears its queue once per frame, so queued events are re-sent. | Every key binding goes through `onKeys` (`src/ui/menuKeys.ts`): each event once, none from before the binding. | QA-42, QA-43 (fail with the filter off) |
+| BUG-18 | Low | Starter | Holding Enter auto-repeated through Title → Level Select → a level; holding Esc flickered the pause menu. | Auto-repeat events were treated as presses. | Auto-repeat ignored except for card navigation. | QA-34, QA-35, QA-43 |
+| BUG-19 | Low | Ours | Dash speed above 583 px/s did nothing (the default 640 was really 583). | Arcade's velocity cap (`maxRun × 2.2`) clipped it. | Cap lifted during the dash; default set to 580, so the feel is unchanged. | QA-38, QA-39 |
+| BUG-20 | Low | Starter | Spring power above 900 did nothing (the default 1000 was really 900). | The fall-speed cap also clipped upward speed. | Cap applies only while falling; default set to 900 (unchanged feel). | QA-38, QA-39 |
+| BUG-21 | Low | Ours | `M` did nothing on Title, Level Select and Result, though the title advertises it. | Only bound in game and pause. | Bound everywhere, with an on-screen note. | QA-36 |
+| BUG-22 | Low | Starter | A new hint vanished early if it replaced an older one. | The old hint's fade-out timer was never cancelled. | Timer cancelled on replace. | QA-37 |
+| BUG-23 | Low | Starter | A level's saved best score included earlier levels' score when reached with "Next". | The best stored the run total. | Bests store the level's own score; the result shows both. | QA-41, unit test |
+
+Also added: the game auto-pauses when the window loses focus (QA-40), and `U` keeps the selected card.
+
 ## Test matrix
 
 | Area                | Cases                                                                                                                                                                                                                                                                                                                           | Result                      |
@@ -50,6 +65,7 @@ All five levels were also completed **start to finish, in order**, by a separate
 | Tools and UI        | QA-23 tuning panel lists the new knobs and is readable · QA-28 hints survive a tuning-panel restart                                                                                                                                                                                                                             | Pass (after BUG-06, 10)     |
 | Levels              | World 2 tests: each of 2-1, 2-2, 2-3 boots, shifts, dashes, completes · checkpoint respawn · full 1-1 → 2-3 autopilot run                                                                                                                                                                                                       | Pass                        |
 | AI (Oracle)         | Offline: no network requests, no console errors, authored lines · Live (mock server): lines replaced, preamble and quotes stripped, "Oracle ◉ live" tag                                                                                                                                                                         | Pass                        |
+| Round 2-3           | QA-29 … QA-43: restarts, game over, drop-through, confirm keys, key re-dispatch, auto-repeat, tuning caps, mute, hints, focus pause, per-level bests                                                                                                                                                                            | Pass (after BUG-12 … 23)    |
 | Submission gate     | `npm run check`                                                                                                                                                                                                                                                                                                                 | Pass                        |
 
 ## Known limitations (not bugs, left as is)
@@ -63,5 +79,5 @@ All five levels were also completed **start to finish, in order**, by a separate
 ```bash
 npm run check                       # gate: identity, secrets, levels, types, unit tests, build
 npx playwright install chromium     # once
-npm run test:e2e                    # all 43 end-to-end tests (QA, World 2, jump probes, smoke)
+npm run test:e2e                    # all 58 end-to-end tests (QA, World 2, jump probes, smoke)
 ```

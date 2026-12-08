@@ -14,6 +14,9 @@ class GameState {
   /** Coins collected in the current level (saved as the level best). */
   levelCoins = 0;
   currentLevelId = '';
+  /** Run coins and score when the current level was entered (see restartLevel). */
+  private entryCoins = 0;
+  private entryScore = 0;
 
   startRun(levelId: string): void {
     this.lives = 3;
@@ -26,6 +29,26 @@ class GameState {
   startLevel(levelId: string): void {
     this.currentLevelId = levelId;
     this.levelCoins = 0;
+    this.entryCoins = this.coins;
+    this.entryScore = this.score;
+  }
+
+  /**
+   * Restart the current level from scratch (R, or Restart in the pause menu):
+   * undo the coins and score this attempt earned, so restarting can't farm them.
+   * Lives are not refunded.
+   */
+  restartLevel(): void {
+    this.coins = this.entryCoins;
+    this.score = this.entryScore;
+    this.levelCoins = 0;
+    bus.emit('coins:changed', { coins: this.coins });
+    bus.emit('score:changed', { score: this.score });
+  }
+
+  /** Score earned in the current level only (saved as the level best). */
+  get levelScore(): number {
+    return this.score - this.entryScore;
   }
 
   addCoin(): void {
@@ -53,6 +76,8 @@ class GameState {
     this.score = 0;
     this.levelCoins = 0;
     this.currentLevelId = '';
+    this.entryCoins = 0;
+    this.entryScore = 0;
   }
 }
 

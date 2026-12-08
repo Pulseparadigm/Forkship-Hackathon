@@ -114,6 +114,13 @@ export class LevelManager {
     return this.solidGrid.has(key) || this.phaseGrids[this.phase].has(key);
   }
 
+  /** Is the tile under this world position a one-way platform? Used for drop-through. */
+  isOnewayAt(px: number, py: number): boolean {
+    const col = Math.floor(px / this.tileSize);
+    const row = Math.floor(py / this.tileSize);
+    return this.kindAt(col, row) === 'oneway';
+  }
+
   private kindAt(x: number, y: number): TileKind | null {
     const row = this.def.map[y];
     if (!row) return null;

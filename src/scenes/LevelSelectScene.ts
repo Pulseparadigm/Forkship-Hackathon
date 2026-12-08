@@ -8,6 +8,7 @@ import { gameState } from '@/systems/GameState';
 import { formatTime } from '@/systems/LevelSession';
 import { playSfx, unlockAudio } from '@/core/sfx';
 import type { LevelDef } from '@/types';
+import { CONFIRM_KEYS, bindMuteKey, onAnyKey, onKeys, onMenuKeys } from '@/ui/menuKeys';
 
 interface Card {
   level: LevelDef;
@@ -28,11 +29,11 @@ export class LevelSelectScene extends Phaser.Scene {
     super(SCENES.LEVEL_SELECT);
   }
 
-  create(): void {
+  create(data?: { selected?: number }): void {
     // Scene instances are reused: without this, every visit (and the `U`
     // restart) appended five more cards and kept stale, still-locked ones.
     this.cards = [];
-    this.selected = 0;
+    this.selected = data?.selected ?? 0;
     const theme = resolveTheme('static');
     createBackground(this, theme, GAME.WIDTH);
 
@@ -87,21 +88,21 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.input.keyboard?.on('keydown', () => unlockAudio());
-    this.select(0);
+    // `U` restarts this scene: keep the card the player was on.
+    this.select(this.selected);
 
-    this.input.keyboard?.on('keydown-LEFT', () => this.move(-1));
-    this.input.keyboard?.on('keydown-RIGHT', () => this.move(1));
-    this.input.keyboard?.on('keydown-A', () => this.move(-1));
-    this.input.keyboard?.on('keydown-D', () => this.move(1));
-    this.input.keyboard?.on('keydown-ENTER', () => this.startSelected());
-    this.input.keyboard?.on('keydown-SPACE', () => this.startSelected());
-    this.input.keyboard?.on('keydown-U', () => {
+    // Holding a direction scrolls through the cards.
+    onKeys(this, ['LEFT', 'A'], () => this.move(-1), { repeat: true });
+    onKeys(this, ['RIGHT', 'D'], () => this.move(1), { repeat: true });
+    onMenuKeys(this, CONFIRM_KEYS, () => this.startSelected());
+    bindMuteKey(this);
+    onKeys(this, ['U'], () => {
       save.unlockAll(WORLDS.flatMap((w) => w.levels.map((l) => l.id)));
-      this.scene.restart();
+      this.scene.restart({ selected: this.selected });
     });
-    this.input.keyboard?.on('keydown-ESC', () => this.scene.start(SCENES.TITLE));
-    this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
-      const match = /^Digit([1-9])$/.exec(event.code);
+    onMenuKeys(this, ['ESC'], () => this.scene.start(SCENES.TITLE));
+    onAnyKey(this, (event) => {
+      const match = /^(?:Digit|Numpad)([1-9])$/.exec(event.code);
       if (!match) return;
       const index = Number(match[1]) - 1;
       if (index < this.cards.length) {

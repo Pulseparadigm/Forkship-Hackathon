@@ -22,11 +22,12 @@ On Windows PowerShell, use `npm.cmd` if script execution is blocked. Node **22.1
 | :------------------------------------------- | :---------------------------------------------- |
 | Move                                         | `A` / `D` or `←` / `→`                          |
 | Jump (hold for higher)                       | `Space`, `W`, `Z`, or `↑`                       |
+| Drop through a one-way platform              | `S` or `↓`                                      |
 | **Dash** (once per airtime)                  | `C`, `Shift`, or `K`                            |
 | **Phase shift** (swap cyan/pink)             | `X`, `E`, or `J`                                |
 | Pause / resume                               | `Esc` or `P` (then `Q` to quit, `R` to restart) |
 | Restart level                                | `R`                                             |
-| **Mute / unmute** (remembered)               | `M`                                             |
+| **Mute / unmute** (remembered, any screen)   | `M`                                             |
 | Tuning panel                                 | `` ` `` / `~`                                   |
 | Unlock all levels (Level Select, for judges) | `U`                                             |
 | Quick play from Level Select                 | `1`–`5`                                         |
@@ -102,7 +103,7 @@ New level-JSON fields: `"startPhase": 0 | 1`, `"cipher": "..."`, legend kinds `p
 
 ## Tests
 
-Full QA pass, bug log and test matrix: **[docs/QA_REPORT.md](docs/QA_REPORT.md)** (11 bugs found and fixed, each with a regression test).
+Full QA pass, bug log and test matrix: **[docs/QA_REPORT.md](docs/QA_REPORT.md)** (23 bugs found and fixed over three rounds, each with a regression test).
 
 - `npm test`: unit tests, including new ones for the level session, the phase-overlap safety check, the Oracle's reply guard and prompt, best time and shards in saves, and that every shipped level is valid, hides exactly three shards and has a cipher line.
 - `npm run test:e2e` (run `npx playwright install chromium` once):

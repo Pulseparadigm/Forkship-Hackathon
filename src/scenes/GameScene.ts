@@ -21,6 +21,7 @@ import { input } from '@/systems/InputManager';
 import { session } from '@/systems/LevelSession';
 import { LevelManager } from '@/systems/LevelManager';
 import { save } from '@/systems/SaveManager';
+import { onKeys } from '@/ui/menuKeys';
 import { TuningPanel } from '@/ui/TuningPanel';
 import type { LevelDef, Phase, RunResult } from '@/types';
 
@@ -39,7 +40,12 @@ export interface GameSceneData {
   levelId?: string;
   /** True when restarting after a death: keep checkpoint, shards, timer. */
   respawn?: boolean;
+  /** True for R / "Restart level": a fresh attempt that undoes this attempt's score. */
+  restart?: boolean;
 }
+
+/** How long a ↓/S press keeps the player falling through one-way platforms. */
+const DROP_THROUGH_MS = 180;
 
 /**
  * The level scene: builds the world, owns the player, and resolves every
@@ -61,6 +67,8 @@ export class GameScene extends Phaser.Scene {
   private dying = false;
   private tuning?: TuningPanel;
   private nextPhaseAt = 0;
+  /** One-way platforms let the player through until this time (↓ / S). */
+  private dropUntil = 0;
   private wasGrounded = true;
   private lastFallSpeed = 0;
   /** Colliders for each phase's blocks; only the current phase's are active. */
@@ -90,13 +98,20 @@ export class GameScene extends Phaser.Scene {
     this.finished = false;
     this.dying = false;
     this.nextPhaseAt = 0;
+    this.dropUntil = 0;
     this.wasGrounded = true;
     this.lastFallSpeed = 0;
     this.platformPrev.clear();
     this.phaseColliders = [[], []];
-    gameState.startLevel(def.id);
-    // Coins picked up before a death stay picked up (see Coin / LevelSession).
-    if (respawning) gameState.levelCoins = session.coins.size;
+    if (respawning) {
+      // Coins picked up before a death stay picked up (see Coin / LevelSession).
+      gameState.levelCoins = session.coins.size;
+    } else if (data.restart && gameState.currentLevelId === def.id) {
+      // R / Restart: a fresh attempt must not keep what the last one earned.
+      gameState.restartLevel();
+    } else {
+      gameState.startLevel(def.id);
+    }
     input.clearTransient();
 
     // A hitstop may have been cut short by a restart.
@@ -173,6 +188,7 @@ export class GameScene extends Phaser.Scene {
     session.tick(delta);
 
     if (input.consumePhase() && this.phaseEnabled) this.tryPhaseShift(time);
+    this.dropThrough();
 
     this.player.update(time, delta);
     this.carryRiders();
@@ -193,7 +209,13 @@ export class GameScene extends Phaser.Scene {
 
   private setupCollisions(): void {
     this.physics.add.collider(this.player, this.level.solids);
-    this.physics.add.collider(this.player, this.level.oneways);
+    // One-way platforms stop being solid for a moment after ↓ / S (drop-through).
+    this.physics.add.collider(
+      this.player,
+      this.level.oneways,
+      undefined,
+      () => this.time.now >= this.dropUntil,
+    );
     this.physics.add.collider(this.player, this.groups.platforms);
 
     this.physics.add.collider(this.groups.enemies, this.level.solids);
@@ -246,16 +268,27 @@ export class GameScene extends Phaser.Scene {
 
   private bindKeys(): void {
     this.input.keyboard?.on('keydown', () => unlockAudio());
-    this.input.keyboard?.on('keydown-ESC', () => this.pauseGame());
-    this.input.keyboard?.on('keydown-P', () => this.pauseGame());
-    this.input.keyboard?.on('keydown-R', () => {
-      if (!this.finished) this.scene.restart({ levelId: this.levelDef.id });
+    onKeys(this, ['ESC', 'P'], () => this.pauseGame());
+    onKeys(this, ['R'], () => {
+      // Not during the death animation: that would undo a game over (or a
+      // checkpoint respawn) with the life already spent.
+      if (this.finished || this.dying) return;
+      this.scene.restart({ levelId: this.levelDef.id, restart: true });
     });
-    this.input.keyboard?.on('keydown-M', () => {
+    // Leaving the tab or window pauses the game instead of letting it run on
+    // (or freeze mid-jump and resume without warning).
+    const autoPause = () => this.pauseGame();
+    this.game.events.on(Phaser.Core.Events.BLUR, autoPause);
+    this.game.events.on(Phaser.Core.Events.HIDDEN, autoPause);
+    this.events.once('shutdown', () => {
+      this.game.events.off(Phaser.Core.Events.BLUR, autoPause);
+      this.game.events.off(Phaser.Core.Events.HIDDEN, autoPause);
+    });
+    onKeys(this, ['M'], () => {
       const muted = toggleMute();
       bus.emit('toast', { text: muted ? 'Sound off  (M)' : 'Sound on  (M)' });
     });
-    this.input.keyboard?.on('keydown-BACKTICK', () => {
+    onKeys(this, ['BACKTICK'], () => {
       if (!this.tuning) this.tuning = new TuningPanel(this);
       this.tuning.toggle();
     });
@@ -291,6 +324,23 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.flash(110, rgb.r, rgb.g, rgb.b, true);
     this.ring(this.player.x, this.player.y, color);
     bus.emit('phase:changed', { phase: next });
+  }
+
+  /**
+   * ↓ / S while standing on a one-way platform drops through it. Nothing
+   * happens on solid ground, so holding ↓ is always safe.
+   */
+  private dropThrough(): void {
+    if (!input.down) return;
+    const body = this.player.body;
+    if (!body.blocked.down) return;
+    const feetY = body.bottom + 2;
+    const onOneway =
+      this.level.isOnewayAt(body.left + 1, feetY) || this.level.isOnewayAt(body.right - 1, feetY);
+    const onSolid =
+      this.level.isSolidAt(body.left + 1, feetY) || this.level.isSolidAt(body.right - 1, feetY);
+    if (!onOneway || onSolid) return;
+    this.dropUntil = this.time.now + DROP_THROUGH_MS;
   }
 
   private applyPhaseColliders(): void {
@@ -355,9 +405,13 @@ export class GameScene extends Phaser.Scene {
     this.burst(player.x, player.y, 0xff6b6b, 5);
     this.hitstop(70);
     if (!gameState.loseLife()) {
-      // The last life went to a hit, not a fall: still a death for the stats.
+      // The last life went to a hit, not a fall: it is a death like any other,
+      // so the player stops (no finishing the level or pausing with 0 lives).
+      this.dying = true;
+      this.player.kill();
       session.recordDeath();
-      this.gameOver();
+      playSfx('die');
+      this.time.delayedCall(780, () => this.gameOver());
     }
   }
 
@@ -403,7 +457,9 @@ export class GameScene extends Phaser.Scene {
 
     save.recordBest(this.levelDef.id, {
       coins: gameState.levelCoins,
-      score: gameState.score,
+      // This level's own score, so a best does not depend on the route taken
+      // (level select vs. arriving with a run's score via "Next").
+      score: gameState.levelScore,
       shards: session.shards.size,
       timeMs: Math.round(session.elapsedMs),
     });
@@ -439,6 +495,7 @@ export class GameScene extends Phaser.Scene {
       deaths: session.deaths,
       shards: session.shards.size,
       shardTotal: this.shardTotal,
+      levelScore: gameState.levelScore,
     };
 
     this.scene.stop(SCENES.HUD);

@@ -74,7 +74,7 @@ If a value feels good locally but wrong on a fresh load, it is still only in
 | `coyoteMs`       | 110     | Grace window to jump after walking off a ledge, ms.             | More forgiving edges.                                                                      |
 | `jumpBufferMs`   | 130     | How early a jump press is remembered before landing, ms.        | More forgiving landings.                                                                   |
 | `stompBounce`    | 430     | Upward speed after stomping an enemy, px/s.                     | Bigger bounce chains.                                                                      |
-| `springVelocity` | 1000    | Upward speed from a spring, px/s.                               | Higher launches.                                                                           |
+| `springVelocity` | 900     | Upward speed from a spring, px/s.                               | Higher launches.                                                                           |
 | `invulnMs`       | 1200    | Invulnerability after a hit, ms.                                | More forgiving after mistakes.                                                             |
 | `knockbackX`     | 210     | Horizontal knockback away from a hit, px/s.                     | More dramatic hits; can throw you into pits.                                               |
 | `knockbackY`     | 300     | Upward knockback when hit, px/s.                                | More “popped up” feel.                                                                     |

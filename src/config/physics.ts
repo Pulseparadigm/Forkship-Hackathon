@@ -34,7 +34,7 @@ export const TUNING = {
   jumpBufferMs: 130,
 
   /** Horizontal speed of an air dash, px/s. */
-  dashSpeed: 640,
+  dashSpeed: 580,
   /** How long a dash lasts, ms. Gravity is off for the duration. */
   dashMs: 150,
   /** Minimum time between two phase shifts, ms. */
@@ -43,7 +43,7 @@ export const TUNING = {
   /** Upward speed after stomping an enemy, px/s. */
   stompBounce: 430,
   /** Upward speed from a spring, px/s. */
-  springVelocity: 1000,
+  springVelocity: 900,
 
   /** Invulnerability window after taking a hit, ms. */
   invulnMs: 1200,

@@ -8,6 +8,7 @@ import { createGameTextures } from '@/core/textures';
 import { PLAYER_SPEC } from '@/content/player';
 import { save } from '@/systems/SaveManager';
 import { unlockAudio } from '@/core/sfx';
+import { CONFIRM_KEYS, bindMuteKey, onKeys, onMenuKeys } from '@/ui/menuKeys';
 
 /**
  * Boot: build the generated art and restore tuning, then move on.
@@ -176,10 +177,10 @@ export class TitleScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    this.input.keyboard?.on('keydown-ENTER', () => this.play());
-    this.input.keyboard?.on('keydown-SPACE', () => this.play());
+    onMenuKeys(this, CONFIRM_KEYS, () => this.play());
+    bindMuteKey(this);
     this.input.once('pointerdown', () => this.play());
-    this.input.keyboard?.on('keydown-R', () => this.resetProgress());
+    onKeys(this, ['R'], () => this.resetProgress());
   }
 
   private play(): void {

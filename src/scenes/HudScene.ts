@@ -27,6 +27,7 @@ export class HudScene extends Phaser.Scene {
   private phaseText?: Phaser.GameObjects.Text;
   private dashText?: Phaser.GameObjects.Text;
   private tuningOpen = false;
+  private toastTimer?: Phaser.Time.TimerEvent;
   private touch?: TouchControls;
   private unsubscribers: Array<() => void> = [];
   private levelId = '';
@@ -45,6 +46,7 @@ export class HudScene extends Phaser.Scene {
     this.phaseText = undefined;
     this.dashText = undefined;
     this.tuningOpen = false;
+    this.toastTimer = undefined;
     this.unsubscribers = [];
 
     this.add
@@ -226,6 +228,9 @@ export class HudScene extends Phaser.Scene {
   private showToast(text: string): void {
     if (this.tuningOpen) return;
     this.tweens.killTweensOf(this.toast);
+    // A newer toast cancels the older one's fade-out, or it would vanish early.
+    this.toastTimer?.remove(false);
+    this.toastTimer = undefined;
     this.toast.setText(text).setAlpha(0);
 
     this.tweens.add({
@@ -233,7 +238,7 @@ export class HudScene extends Phaser.Scene {
       alpha: 1,
       duration: 180,
       onComplete: () => {
-        this.time.delayedCall(4200, () => {
+        this.toastTimer = this.time.delayedCall(4200, () => {
           this.tweens.add({ targets: this.toast, alpha: 0, duration: 400 });
         });
       },

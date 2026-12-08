@@ -110,6 +110,9 @@ export class Decoder extends Player {
     this.dashLeft = TUNING.dashMs;
     this.nextDashAt = time + DASH_COOLDOWN_MS;
     this.body.setAllowGravity(false);
+    // The run cap (maxRun × 2.2) would otherwise clip the dash: lift it for
+    // the dash. Player.update restores it once the dash ends.
+    this.body.setMaxVelocityX(Math.max(TUNING.dashSpeed, TUNING.maxRun * 2.2));
     this.body.setVelocity(this.dashDir * TUNING.dashSpeed, 0);
     this.play(PLAYER_ANIM.jump, true);
     if (!this.body.blocked.down) this.setDashReady(false);

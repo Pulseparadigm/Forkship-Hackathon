@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { Button } from '@/ui/Button';
+import { onKeys } from '@/ui/menuKeys';
 import { input } from '@/systems/InputManager';
 import { isMuted, music, toggleMute } from '@/core/sfx';
 
@@ -62,11 +63,11 @@ export class PauseScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
-    this.input.keyboard?.on('keydown-ESC', () => this.resume());
-    this.input.keyboard?.on('keydown-P', () => this.resume());
-    this.input.keyboard?.on('keydown-R', () => this.restart());
-    this.input.keyboard?.on('keydown-Q', () => this.quit());
-    this.input.keyboard?.on('keydown-M', () => this.mute());
+    // Filtered: the Esc that opened this menu must not close it again.
+    onKeys(this, ['ESC', 'P'], () => this.resume());
+    onKeys(this, ['R'], () => this.restart());
+    onKeys(this, ['Q'], () => this.quit());
+    onKeys(this, ['M'], () => this.mute());
   }
 
   private mute(): void {
@@ -86,7 +87,7 @@ export class PauseScene extends Phaser.Scene {
     manager.stop(SCENES.PAUSE);
     manager.stop(SCENES.HUD);
     manager.stop(SCENES.GAME);
-    manager.start(SCENES.GAME, { levelId: this.levelId });
+    manager.start(SCENES.GAME, { levelId: this.levelId, restart: true });
   }
 
   private quit(): void {

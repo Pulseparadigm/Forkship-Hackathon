@@ -6,6 +6,7 @@ import { gameState } from '@/systems/GameState';
 import { formatTime } from '@/systems/LevelSession';
 import { save } from '@/systems/SaveManager';
 import { Button } from '@/ui/Button';
+import { bindMuteKey, onMenuKeys } from '@/ui/menuKeys';
 import type { RunResult } from '@/types';
 
 /** End-of-level / game-over screen. */
@@ -57,7 +58,9 @@ export class ResultScene extends Phaser.Scene {
         ? [`Cipher shards     ${'◆'.repeat(shards)}${'◇'.repeat(Math.max(0, shardTotal - shards))}`]
         : []),
       `Coins collected   ${data.coins}`,
-      `Score             ${data.score}`,
+      data.levelScore !== undefined && data.levelScore !== data.score
+        ? `Score             ${data.levelScore}   (run total ${data.score})`
+        : `Score             ${data.score}`,
       complete ? `Lives remaining   ${data.lives}` : `Deaths            ${data.deaths ?? 0}`,
     ];
 
@@ -137,12 +140,14 @@ export class ResultScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
-    this.input.keyboard?.on('keydown-ENTER', () => {
-      if (complete && next) this.startNext(next.id);
-      else this.toSelect();
-    });
-    this.input.keyboard?.on('keydown-ESC', () => this.toSelect());
-    this.input.keyboard?.on('keydown-R', () => this.retry());
+    // Auto-repeat is ignored: a key still held as the level ended must not
+    // skip straight past the results.
+    onMenuKeys(this, ['ENTER'], () =>
+      complete && next ? this.startNext(next.id) : this.toSelect(),
+    );
+    onMenuKeys(this, ['ESC'], () => this.toSelect());
+    onMenuKeys(this, ['R'], () => this.retry());
+    bindMuteKey(this);
   }
 
   private startNext(levelId: string): void {
