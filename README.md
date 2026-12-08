@@ -2,6 +2,8 @@
 
 **Decodify** is a 2D platformer about a broadcast that is falling apart. You play **Pix**, a small decoder robot sent into a radio signal that has been split in two. Cross five sectors, flip the world between its **cyan** and **pink** phases, and collect the **cipher shards** that decode the last clear message.
 
+**▶ Play it live: https://pulseparadigm.github.io/Forkship-Hackathon/**
+
 Built for the **Decode December: Online Preliminary Hackathon** on the Decodify starter (Phaser 3 + TypeScript + Vite).
 
 ```bash
