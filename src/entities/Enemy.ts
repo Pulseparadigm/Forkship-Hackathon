@@ -32,6 +32,14 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   protected abstract tick(time: number, delta: number): void;
 
+  /**
+   * Can this enemy touch the player right now (hurt them, or be stomped)?
+   * Most enemies always can. `Glitch` only exists in its own signal phase.
+   */
+  isTangible(): boolean {
+    return this.alive;
+  }
+
   /** Stomped: flatten, fade, then remove. */
   kill(): void {
     if (!this.alive) return;

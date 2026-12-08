@@ -10,8 +10,6 @@ import { TUNING_KEY } from './game';
  * See docs/TUNING.md for what each knob does and how to tune it.
  */
 export const TUNING = {
-  // TODO(workshop): tune these with the `~` panel, then paste your values here
-  // (challenge 5).
   /** Downward acceleration, px/s². Arcade physics world gravity. */
   gravity: 1900,
   /** Terminal fall speed, px/s. */
@@ -34,6 +32,13 @@ export const TUNING = {
   coyoteMs: 110,
   /** How early a jump press is remembered before landing, ms. */
   jumpBufferMs: 130,
+
+  /** Horizontal speed of an air dash, px/s. */
+  dashSpeed: 640,
+  /** How long a dash lasts, ms. Gravity is off for the duration. */
+  dashMs: 150,
+  /** Minimum time between two phase shifts, ms. */
+  phaseCooldownMs: 220,
 
   /** Upward speed after stomping an enemy, px/s. */
   stompBounce: 430,
@@ -77,6 +82,9 @@ export const TUNING_META: Record<TuningKey, TuningMeta> = {
   jumpCut: { label: 'jump cut', step: 0.05, min: 0.1, max: 1 },
   coyoteMs: { label: 'coyote time (ms)', step: 10, min: 0, max: 300 },
   jumpBufferMs: { label: 'jump buffer (ms)', step: 10, min: 0, max: 300 },
+  dashSpeed: { label: 'dash speed', step: 20, min: 200, max: 1400 },
+  dashMs: { label: 'dash time (ms)', step: 10, min: 40, max: 400 },
+  phaseCooldownMs: { label: 'phase cooldown (ms)', step: 10, min: 0, max: 1000 },
   stompBounce: { label: 'stomp bounce', step: 10, min: 0, max: 900 },
   springVelocity: { label: 'spring power', step: 20, min: 0, max: 1800 },
   invulnMs: { label: 'invuln time (ms)', step: 100, min: 0, max: 4000 },

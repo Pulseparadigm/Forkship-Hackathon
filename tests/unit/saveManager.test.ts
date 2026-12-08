@@ -35,6 +35,15 @@ describe('SaveManager', () => {
     expect(save.bestFor('1-1')).toEqual({ coins: 10, score: 900 });
   });
 
+  it('keeps the most shards and the fastest time', () => {
+    const save = new SaveManager(memoryStorage());
+    save.recordBest('2-1', { coins: 1, score: 1, shards: 2, timeMs: 60_000 });
+    save.recordBest('2-1', { coins: 1, score: 1, shards: 1, timeMs: 45_000 });
+    save.recordBest('2-1', { coins: 1, score: 1, shards: 3, timeMs: 90_000 });
+
+    expect(save.bestFor('2-1')).toEqual({ coins: 1, score: 1, shards: 3, timeMs: 45_000 });
+  });
+
   it('resets to defaults', () => {
     const save = new SaveManager(memoryStorage());
     save.unlock('1-2');

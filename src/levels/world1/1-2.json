@@ -1,7 +1,7 @@
 {
   "id": "1-2",
   "world": 1,
-  "name": "The Toolkit",
+  "name": "Interference",
   "theme": "dusk",
   "playerStart": {
     "x": 2,
@@ -13,7 +13,7 @@
     "^": "spike",
     "S": "spring"
   },
-  "hint": "Springs launch you higher. Ride the moving platform over the gap.",
+  "hint": "Springs launch you high, and some shards hide up there. Ride the platform over the gap.",
   "map": [
     "........................................................................",
     "........................................................................",
@@ -40,9 +40,9 @@
       "y": 14,
       "name": "Keeper",
       "lines": [
-        "Welcome to the workshop!",
-        "Open src/content/index.ts to add your own rules.",
-        "The spring over there is very proud of itself."
+        "Static's getting thicker past here.",
+        "That spring over there? Look up when you use it.",
+        "Beyond this sector the world splits in two colours. Be ready."
       ]
     },
     {
@@ -214,9 +214,25 @@
       "speed": 90
     },
     {
+      "type": "shard",
+      "x": 17,
+      "y": 8
+    },
+    {
+      "type": "shard",
+      "x": 36,
+      "y": 7
+    },
+    {
+      "type": "shard",
+      "x": 59,
+      "y": 10
+    },
+    {
       "type": "goal",
       "x": 69,
       "y": 14
     }
-  ]
+  ],
+  "cipher": "THE TOWER IS SPLITTING THE SIGNAL IN TWO. CYAN. PINK."
 }

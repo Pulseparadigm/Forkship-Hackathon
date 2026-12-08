@@ -3,6 +3,7 @@ import { DEPTH, GAME, SCENES } from '@/config/game';
 import { bus } from '@/core/EventBus';
 import { getLevel, nextLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
+import { formatTime } from '@/systems/LevelSession';
 import { save } from '@/systems/SaveManager';
 import { Button } from '@/ui/Button';
 import type { RunResult } from '@/types';
@@ -28,7 +29,7 @@ export class ResultScene extends Phaser.Scene {
       .setDepth(DEPTH.background);
 
     this.add
-      .text(GAME.WIDTH / 2, 118, complete ? 'LEVEL COMPLETE' : 'GAME OVER', {
+      .text(GAME.WIDTH / 2, 96, complete ? 'SIGNAL RESTORED' : 'SIGNAL LOST', {
         fontFamily: GAME.FONT,
         fontSize: '54px',
         fontStyle: 'bold',
@@ -40,7 +41,7 @@ export class ResultScene extends Phaser.Scene {
       .setDepth(DEPTH.overlay);
 
     this.add
-      .text(GAME.WIDTH / 2, 172, level?.name ?? data.levelId, {
+      .text(GAME.WIDTH / 2, 150, level?.name ?? data.levelId, {
         fontFamily: GAME.FONT,
         fontSize: '20px',
         color: '#eaf3ff',
@@ -48,31 +49,58 @@ export class ResultScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
-    const lines = complete
-      ? [
-          `Coins collected   ${data.coins}`,
-          `Score             ${data.score}`,
-          `Lives remaining   ${data.lives}`,
-        ]
-      : [`Coins collected   ${data.coins}`, `Score             ${data.score}`];
+    const shardTotal = data.shardTotal ?? 0;
+    const shards = data.shards ?? 0;
+    const lines = [
+      `Time              ${formatTime(data.timeMs ?? 0)}`,
+      ...(shardTotal > 0
+        ? [`Cipher shards     ${'◆'.repeat(shards)}${'◇'.repeat(Math.max(0, shardTotal - shards))}`]
+        : []),
+      `Coins collected   ${data.coins}`,
+      `Score             ${data.score}`,
+      complete ? `Lives remaining   ${data.lives}` : `Deaths            ${data.deaths ?? 0}`,
+    ];
+
+    // The story: each level's cipher line is decoded only with every shard.
+    if (complete && level?.cipher && shardTotal > 0) {
+      const decoded = shards >= shardTotal;
+      const text = decoded
+        ? `DECODED  ·  "${level.cipher}"`
+        : `ENCRYPTED  ·  ${scramble(level.cipher)}   (find all ${shardTotal} shards)`;
+      const message = this.add
+        .text(GAME.WIDTH / 2, 196, text, {
+          fontFamily: GAME.MONO,
+          fontSize: decoded ? '15px' : '13px',
+          color: decoded ? '#7ef2d0' : '#7d8ea6',
+          align: 'center',
+          wordWrap: { width: GAME.WIDTH - 120 },
+        })
+        .setOrigin(0.5, 0.5)
+        .setDepth(DEPTH.overlay);
+      if (decoded) {
+        message.setAlpha(0);
+        this.tweens.add({ targets: message, alpha: 1, duration: 900, delay: 300 });
+      }
+    }
 
     this.add
-      .text(GAME.WIDTH / 2, 236, lines.join('\n'), {
+      .text(GAME.WIDTH / 2, 226, lines.join('\n'), {
         fontFamily: GAME.MONO,
-        fontSize: '17px',
+        fontSize: '15px',
         color: '#dbe7ff',
-        align: 'center',
-        lineSpacing: 8,
+        align: 'left',
+        lineSpacing: 5,
       })
       .setOrigin(0.5, 0)
       .setDepth(DEPTH.overlay);
 
     if (complete && best) {
+      const bestTime = best.timeMs ? `  ·  ${formatTime(best.timeMs)}` : '';
       this.add
         .text(
           GAME.WIDTH / 2,
-          316,
-          `best on this level   ${best.coins} coins  ·  ${best.score} pts`,
+          358,
+          `best on this level   ${best.coins} coins  ·  ${best.score} pts${bestTime}`,
           {
             fontFamily: GAME.MONO,
             fontSize: '13px',
@@ -84,17 +112,17 @@ export class ResultScene extends Phaser.Scene {
     }
 
     if (complete && next) {
-      new Button(this, GAME.WIDTH / 2, 392, `Next: ${next.name}`, {
+      new Button(this, GAME.WIDTH / 2, 414, `Next: ${next.name}`, {
         primary: true,
         onClick: () => this.startNext(next.id),
       });
-      new Button(this, GAME.WIDTH / 2, 452, 'Retry this level', { onClick: () => this.retry() });
+      new Button(this, GAME.WIDTH / 2, 468, 'Retry this level', { onClick: () => this.retry() });
     } else {
-      new Button(this, GAME.WIDTH / 2, 392, complete ? 'Back to level select' : 'Try again', {
+      new Button(this, GAME.WIDTH / 2, 414, complete ? 'Back to level select' : 'Try again', {
         primary: !complete,
         onClick: () => (complete ? this.toSelect() : this.retry()),
       });
-      new Button(this, GAME.WIDTH / 2, 452, 'Level select', { onClick: () => this.toSelect() });
+      new Button(this, GAME.WIDTH / 2, 468, 'Level select', { onClick: () => this.toSelect() });
     }
 
     this.add
@@ -132,4 +160,15 @@ export class ResultScene extends Phaser.Scene {
     gameState.reset();
     this.scene.start(SCENES.LEVEL_SELECT);
   }
+}
+
+/** Deterministic "static" version of a message: letters become glyph noise. */
+function scramble(text: string): string {
+  const glyphs = '▓▒░█▚▞▙▟';
+  let out = '';
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i] ?? ' ';
+    out += c === ' ' ? ' ' : (glyphs[(c.charCodeAt(0) + i * 7) % glyphs.length] ?? '░');
+  }
+  return out;
 }

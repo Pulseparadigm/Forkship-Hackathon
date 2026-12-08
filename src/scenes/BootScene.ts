@@ -7,6 +7,7 @@ import { createBackground } from '@/core/background';
 import { createGameTextures } from '@/core/textures';
 import { PLAYER_SPEC } from '@/content/player';
 import { save } from '@/systems/SaveManager';
+import { unlockAudio } from '@/core/sfx';
 
 /**
  * Boot: build the generated art and restore tuning, then move on.
@@ -81,28 +82,50 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create(): void {
-    const theme = resolveTheme('meadow');
+    const theme = resolveTheme('static');
     createBackground(this, theme, GAME.WIDTH);
 
     const centerX = GAME.WIDTH / 2;
+    this.input.keyboard?.on('keydown', () => unlockAudio());
+    this.input.on('pointerdown', () => unlockAudio());
 
+    // Chromatic-aberration title: two offset ghost copies in the phase colours
+    // jitter now and then, like a signal that is not quite locked.
+    const titleStyle = {
+      fontFamily: GAME.FONT,
+      fontSize: '72px',
+      fontStyle: 'bold',
+      color: '#ffffff',
+      stroke: '#1b2430',
+      strokeThickness: 10,
+    };
     this.add
-      .text(centerX, 150, 'DECODIFY', {
-        fontFamily: GAME.FONT,
-        fontSize: '72px',
-        fontStyle: 'bold',
-        color: '#ffffff',
-        stroke: '#1b2430',
-        strokeThickness: 10,
-      })
+      .text(centerX, 150, 'DECODIFY', titleStyle)
       .setOrigin(0.5)
       .setShadow(0, 6, '#00000055', 12);
+    const ghost = (color: string) =>
+      this.add
+        .text(centerX, 150, 'DECODIFY', { ...titleStyle, color, strokeThickness: 0 })
+        .setOrigin(0.5)
+        .setAlpha(0.55)
+        .setBlendMode(Phaser.BlendModes.ADD);
+    const ghostA = ghost('#5ff3ff');
+    const ghostB = ghost('#ff5fa2');
+    this.time.addEvent({
+      delay: 90,
+      loop: true,
+      callback: () => {
+        const glitch = Math.random() < 0.12 ? 12 : 4;
+        ghostA.setX(centerX - glitch + Math.random() * 2);
+        ghostB.setX(centerX + glitch - Math.random() * 2);
+      },
+    });
 
     this.add
-      .text(centerX, 214, 'a platformer starter kit', {
-        fontFamily: GAME.FONT,
+      .text(centerX, 214, 'decode the static', {
+        fontFamily: GAME.MONO,
         fontSize: '20px',
-        color: '#eaf3ff',
+        color: '#7ef2d0',
       })
       .setOrigin(0.5);
 
@@ -130,7 +153,7 @@ export class TitleScene extends Phaser.Scene {
       .text(
         centerX,
         444,
-        'A / D or ← →   move        SPACE   jump        ESC   pause        ~   tuning',
+        'A/D ← →  move    SPACE  jump    C/SHIFT  dash    X  phase shift    ESC  pause    M  mute',
         {
           fontFamily: GAME.MONO,
           fontSize: '13px',
@@ -140,7 +163,7 @@ export class TitleScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.footer = this.add
-      .text(centerX, GAME.HEIGHT - 28, 'Workshop build 0.1   ·   R resets saved progress', {
+      .text(centerX, GAME.HEIGHT - 28, 'Pix the decoder · v1.0   ·   R resets saved progress', {
         fontFamily: GAME.MONO,
         fontSize: '12px',
         color: '#c9d6e8',
@@ -163,7 +186,9 @@ export class TitleScene extends Phaser.Scene {
       this.footer.setText('Press R again to erase saved progress').setColor('#ffb4b4');
       this.time.delayedCall(2500, () => {
         this.resetArmed = false;
-        this.footer.setText('Workshop build 0.1   ·   R resets saved progress').setColor('#c9d6e8');
+        this.footer
+          .setText('Pix the decoder · v1.0   ·   R resets saved progress')
+          .setColor('#c9d6e8');
       });
       return;
     }

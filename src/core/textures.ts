@@ -26,7 +26,22 @@ export const TEX = {
   tileGrass: 'tile-grass',
   tileDirt: 'tile-dirt',
   tileOneway: 'tile-oneway',
+  tileCircuit: 'tile-circuit',
+  tileCircuitTop: 'tile-circuit-top',
+  phaseA: 'phase-a',
+  phaseAGhost: 'phase-a-ghost',
+  phaseB: 'phase-b',
+  phaseBGhost: 'phase-b-ghost',
+  drone: 'drone',
+  glitch: 'glitch',
+  shard: 'shard',
+  checkpointOff: 'checkpoint-off',
+  checkpointOn: 'checkpoint-on',
+  laserEmitter: 'laser-emitter',
 } as const;
+
+/** Signal colours shared by tiles, HUD and effects. */
+export const PHASE_COLORS = { a: 0x5ff3ff, b: 0xff5fa2 } as const;
 
 /** The hero sheet is 8 frames of 32×32, laid out left to right. */
 export const HERO_FRAME_SIZE = 32;
@@ -311,11 +326,12 @@ function drawWalker(ctx: Ctx): void {
 }
 
 function drawHero(ctx: Ctx): void {
-  const ink = '#241a12';
-  const body = '#f7a83c';
-  const bodyDark = '#d9842a';
-  const scarf = '#ef476f';
-  const shoe = '#2c2f3a';
+  // Pix, the decoder: a cyan courier-bot with a signal-pink band and antenna.
+  const ink = '#0d1530';
+  const body = '#5fd3ff';
+  const bodyDark = '#2f8fd0';
+  const scarf = '#ff5fa2';
+  const shoe = '#24304f';
 
   const drawFrame = (index: number) => {
     const ox = index * HERO_FRAME_SIZE;
@@ -363,6 +379,13 @@ function drawHero(ctx: Ctx): void {
     rounded(ctx, ox + 16 + offB, footB, 6, 4, 2);
     ctx.fill();
 
+    // antenna with a signal bulb
+    ctx.fillStyle = '#8ea0c8';
+    ctx.fillRect(ox + 15, 2 + bob, 2, 6);
+    ctx.fillStyle = hurt ? '#ff4f6d' : '#7ef2d0';
+    circle(ctx, ox + 16, 2.5 + bob, 2);
+    ctx.fill();
+
     // body
     ctx.fillStyle = body;
     rounded(ctx, ox + 8, 7 + bob, 16, 20, 7);
@@ -376,6 +399,11 @@ function drawHero(ctx: Ctx): void {
     rounded(ctx, ox + 8, 16 + bob, 16, 4, 2);
     ctx.fill();
     ctx.fillRect(ox + 21, 18 + bob, 5, 3);
+
+    // visor behind the eyes
+    ctx.fillStyle = '#0d1530';
+    rounded(ctx, ox + 9, 9 + bob, 15, 7, 3);
+    ctx.fill();
 
     // eyes
     ctx.fillStyle = '#ffffff';
@@ -427,6 +455,217 @@ function drawHero(ctx: Ctx): void {
   for (let i = 0; i < HERO_FRAME_COUNT; i++) drawFrame(i);
 }
 
+/* ---------------------------------------------------------- signal world */
+
+function drawCircuit(ctx: Ctx): void {
+  ctx.fillStyle = '#1b2547';
+  ctx.fillRect(0, 0, 32, 32);
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+  ctx.fillRect(0, 22, 32, 10);
+  // traces
+  ctx.strokeStyle = 'rgba(95, 243, 255, 0.22)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(4, 32);
+  ctx.lineTo(4, 20);
+  ctx.lineTo(14, 20);
+  ctx.lineTo(14, 8);
+  ctx.moveTo(32, 14);
+  ctx.lineTo(22, 14);
+  ctx.lineTo(22, 28);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(95, 243, 255, 0.35)';
+  ctx.fillRect(12, 6, 4, 4);
+  ctx.fillRect(20, 26, 4, 4);
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(0.5, 0.5, 31, 31);
+}
+
+function drawCircuitTop(ctx: Ctx): void {
+  drawCircuit(ctx);
+  ctx.fillStyle = '#3a4f8f';
+  ctx.fillRect(0, 0, 32, 7);
+  ctx.fillStyle = '#5ff3ff';
+  ctx.fillRect(0, 0, 32, 2);
+  ctx.fillStyle = 'rgba(95, 243, 255, 0.5)';
+  for (let x = 2; x < 32; x += 8) ctx.fillRect(x, 3, 4, 2);
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+  ctx.fillRect(0, 7, 32, 2);
+}
+
+function drawPhaseBlock(ctx: Ctx, color: string, glow: string, solid: boolean): void {
+  ctx.clearRect(0, 0, 32, 32);
+  if (solid) {
+    ctx.fillStyle = color;
+    ctx.fillRect(1, 1, 30, 30);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+    ctx.fillRect(1, 1, 30, 4);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+    ctx.fillRect(1, 26, 30, 5);
+    // a little "data" glyph in the middle
+    ctx.fillStyle = 'rgba(10, 16, 36, 0.55)';
+    ctx.fillRect(9, 11, 4, 10);
+    ctx.fillRect(15, 11, 8, 4);
+    ctx.fillRect(15, 17, 8, 4);
+    ctx.strokeStyle = glow;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(1, 1, 30, 30);
+  } else {
+    // ghost: dashed outline only
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = 0.55;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 4]);
+    ctx.strokeRect(2, 2, 28, 28);
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 0.12;
+    ctx.fillStyle = color;
+    ctx.fillRect(2, 2, 28, 28);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawDrone(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 64, 32);
+  const frame = (ox: number, rotor: number) => {
+    // rotors
+    ctx.fillStyle = 'rgba(220, 235, 255, 0.85)';
+    ctx.fillRect(ox + 4 - rotor, 4, 10 + rotor * 2, 2);
+    ctx.fillRect(ox + 18 - rotor, 4, 10 + rotor * 2, 2);
+    ctx.fillStyle = '#5d6b8a';
+    ctx.fillRect(ox + 8, 6, 2, 5);
+    ctx.fillRect(ox + 22, 6, 2, 5);
+    // body
+    ctx.fillStyle = '#ffb347';
+    rounded(ctx, ox + 5, 10, 22, 14, 6);
+    ctx.fill();
+    ctx.fillStyle = '#ffd38a';
+    rounded(ctx, ox + 7, 11, 18, 5, 3);
+    ctx.fill();
+    // eye
+    ctx.fillStyle = '#1a1020';
+    rounded(ctx, ox + 10, 15, 12, 6, 3);
+    ctx.fill();
+    ctx.fillStyle = '#ff4f6d';
+    circle(ctx, ox + 16 + (rotor ? 2 : -2), 18, 2);
+    ctx.fill();
+    // antenna spike underneath
+    ctx.fillStyle = '#c46a1c';
+    ctx.beginPath();
+    ctx.moveTo(ox + 13, 24);
+    ctx.lineTo(ox + 16, 30);
+    ctx.lineTo(ox + 19, 24);
+    ctx.closePath();
+    ctx.fill();
+  };
+  frame(0, 0);
+  frame(32, 2);
+}
+
+function drawGlitch(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 64, 32);
+  const frame = (ox: number, shift: number) => {
+    // jagged block body made of offset slices
+    const slices = [
+      [8, 6, 18],
+      [6 + shift, 10, 20],
+      [7, 14, 19],
+      [5 - shift, 18, 22],
+      [7, 22, 19],
+    ];
+    ctx.fillStyle = '#f4f8ff';
+    for (const [x, y, w] of slices) ctx.fillRect(ox + x, y, w, 4);
+    ctx.fillStyle = '#c9d6e8';
+    ctx.fillRect(ox + 7, 26, 18, 3);
+    // scanline
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
+    ctx.fillRect(ox + 5, 13 + shift, 23, 1);
+    // single angry eye
+    ctx.fillStyle = '#10142a';
+    ctx.fillRect(ox + 12, 12, 9, 6);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(ox + 15 + shift, 14, 3, 3);
+    // feet
+    ctx.fillStyle = '#10142a';
+    ctx.fillRect(ox + 8 + shift, 29, 5, 3);
+    ctx.fillRect(ox + 19 - shift, 29, 5, 3);
+  };
+  frame(0, 1);
+  frame(32, -1);
+}
+
+function drawShard(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 24, 28);
+  ctx.fillStyle = '#7ef2d0';
+  ctx.beginPath();
+  ctx.moveTo(12, 1);
+  ctx.lineTo(22, 12);
+  ctx.lineTo(12, 27);
+  ctx.lineTo(2, 12);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#d6fff3';
+  ctx.beginPath();
+  ctx.moveTo(12, 1);
+  ctx.lineTo(16, 12);
+  ctx.lineTo(12, 18);
+  ctx.lineTo(7, 12);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#1f7f6c';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(12, 1);
+  ctx.lineTo(22, 12);
+  ctx.lineTo(12, 27);
+  ctx.lineTo(2, 12);
+  ctx.closePath();
+  ctx.stroke();
+}
+
+function drawCheckpoint(ctx: Ctx, on: boolean): void {
+  ctx.clearRect(0, 0, 32, 64);
+  // base
+  ctx.fillStyle = '#3a4566';
+  rounded(ctx, 6, 54, 20, 10, 3);
+  ctx.fill();
+  // mast
+  ctx.fillStyle = '#8ea0c8';
+  ctx.fillRect(14, 14, 4, 42);
+  ctx.fillStyle = '#c9d6ff';
+  ctx.fillRect(14, 14, 1, 42);
+  // dish
+  ctx.fillStyle = on ? '#7ef2d0' : '#5d6b8a';
+  ctx.beginPath();
+  ctx.arc(16, 16, 10, Math.PI, Math.PI * 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = on ? '#ffffff' : '#9aa6c4';
+  circle(ctx, 16, 8, 3);
+  ctx.fill();
+  if (on) {
+    ctx.strokeStyle = 'rgba(126, 242, 208, 0.8)';
+    ctx.lineWidth = 2;
+    [8, 13].forEach((r) => {
+      ctx.beginPath();
+      ctx.arc(16, 8, r, Math.PI * 1.2, Math.PI * 1.8);
+      ctx.stroke();
+    });
+  }
+}
+
+function drawLaserEmitter(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 16);
+  ctx.fillStyle = '#3a4566';
+  rounded(ctx, 4, 0, 24, 12, 3);
+  ctx.fill();
+  ctx.fillStyle = '#ff4f6d';
+  ctx.fillRect(12, 10, 8, 6);
+  ctx.fillStyle = '#ffd0da';
+  ctx.fillRect(14, 12, 4, 4);
+}
+
 /* ------------------------------------------------------------------- entry */
 
 export function createGameTextures(scene: Phaser.Scene): void {
@@ -440,6 +679,18 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.goal, 32, 96, drawGoal);
   makeCanvas(scene, TEX.npc, 32, 32, drawNpc);
   makeCanvas(scene, TEX.walker, 64, 32, drawWalker);
+  makeCanvas(scene, TEX.tileCircuit, 32, 32, drawCircuit);
+  makeCanvas(scene, TEX.tileCircuitTop, 32, 32, drawCircuitTop);
+  makeCanvas(scene, TEX.phaseA, 32, 32, (c) => drawPhaseBlock(c, '#5ff3ff', '#d8fdff', true));
+  makeCanvas(scene, TEX.phaseAGhost, 32, 32, (c) => drawPhaseBlock(c, '#5ff3ff', '#d8fdff', false));
+  makeCanvas(scene, TEX.phaseB, 32, 32, (c) => drawPhaseBlock(c, '#ff5fa2', '#ffd6e8', true));
+  makeCanvas(scene, TEX.phaseBGhost, 32, 32, (c) => drawPhaseBlock(c, '#ff5fa2', '#ffd6e8', false));
+  makeCanvas(scene, TEX.drone, 64, 32, drawDrone);
+  makeCanvas(scene, TEX.glitch, 64, 32, drawGlitch);
+  makeCanvas(scene, TEX.shard, 24, 28, drawShard);
+  makeCanvas(scene, TEX.checkpointOff, 32, 64, (c) => drawCheckpoint(c, false));
+  makeCanvas(scene, TEX.checkpointOn, 32, 64, (c) => drawCheckpoint(c, true));
+  makeCanvas(scene, TEX.laserEmitter, 32, 16, drawLaserEmitter);
   makeCanvas(scene, TEX.particle, 8, 8, (ctx) => {
     circle(ctx, 4, 4, 4);
     ctx.fillStyle = '#ffffff';
@@ -453,6 +704,8 @@ export function createGameTextures(scene: Phaser.Scene): void {
   addStripFrames(scene, TEX.hero, HERO_FRAME_COUNT, HERO_FRAME_SIZE);
 
   addStripFrames(scene, TEX.walker, 2, 32);
+  addStripFrames(scene, TEX.drone, 2, 32);
+  addStripFrames(scene, TEX.glitch, 2, 32);
 }
 
 function addStripFrames(scene: Phaser.Scene, key: string, count: number, size: number): void {

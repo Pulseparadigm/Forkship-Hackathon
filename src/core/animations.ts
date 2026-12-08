@@ -25,6 +25,28 @@ export function registerAnimations(scene: Phaser.Scene, spec: PlayerSpec): void 
     6,
     -1,
   );
+
+  create(
+    scene,
+    'drone-fly',
+    [
+      { key: TEX.drone, frame: 0 },
+      { key: TEX.drone, frame: 1 },
+    ],
+    14,
+    -1,
+  );
+
+  create(
+    scene,
+    'glitch-walk',
+    [
+      { key: TEX.glitch, frame: 0 },
+      { key: TEX.glitch, frame: 1 },
+    ],
+    8,
+    -1,
+  );
 }
 
 function create(

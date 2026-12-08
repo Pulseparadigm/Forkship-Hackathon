@@ -10,6 +10,10 @@ export interface StorageLike {
 export interface BestEntry {
   coins: number;
   score: number;
+  /** Most cipher shards found in a single clear. */
+  shards?: number;
+  /** Fastest clear, ms. */
+  timeMs?: number;
 }
 
 export interface SaveData {
@@ -117,10 +121,17 @@ export class SaveManager {
 
   recordBest(levelId: string, entry: BestEntry): void {
     const previous = this.data.best[levelId];
-    this.data.best[levelId] = {
+    const next: BestEntry = {
       coins: Math.max(previous?.coins ?? 0, entry.coins),
       score: Math.max(previous?.score ?? 0, entry.score),
     };
+    const shards = Math.max(previous?.shards ?? 0, entry.shards ?? 0);
+    if (shards > 0) next.shards = shards;
+    const times = [previous?.timeMs, entry.timeMs].filter(
+      (t): t is number => typeof t === 'number' && Number.isFinite(t) && t > 0,
+    );
+    if (times.length > 0) next.timeMs = Math.min(...times);
+    this.data.best[levelId] = next;
     this.persist();
   }
 

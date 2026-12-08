@@ -65,6 +65,11 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
     this.lineIndex = 0;
   }
 
+  /** Change the name tag under the sprite (e.g. to show a live-AI marker). */
+  setLabel(text: string, color = '#dbe7ff'): void {
+    this.label.setText(text).setColor(color);
+  }
+
   /** Show the next line. Ignored if the player is still reading. */
   talk(time: number): void {
     if (time < this.nextTalkAt) return;

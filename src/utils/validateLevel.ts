@@ -50,6 +50,13 @@ export function validateLevel(raw: unknown, source = '<level>'): ValidationResul
     fail('`tileSize` must be a positive number when provided');
   }
 
+  if (level.startPhase !== undefined && level.startPhase !== 0 && level.startPhase !== 1) {
+    fail('`startPhase` must be 0 or 1 when provided');
+  }
+  if (level.cipher !== undefined && typeof level.cipher !== 'string') {
+    fail('`cipher` must be a string when provided');
+  }
+
   // ---- map -------------------------------------------------------------
   if (!Array.isArray(level.map) || level.map.length === 0) {
     fail('`map` must be a non-empty array of strings');
@@ -134,6 +141,9 @@ export function validateLevel(raw: unknown, source = '<level>'): ValidationResul
         warn(`objects[${index}] (${object.type}) is outside the map`);
       }
       if (object.type === 'goal') goals.push(object as SpawnSpec);
+      if (object.type === 'enemy.glitch' && object.phase !== 'a' && object.phase !== 'b') {
+        warn(`objects[${index}] (enemy.glitch) should have "phase": "a" or "b"; defaulting to "a"`);
+      }
     });
 
     if (goals.length === 0) {

@@ -19,6 +19,29 @@ export function createBackground(scene: Phaser.Scene, theme: Theme, widthPx: num
   sun.fillStyle(0xffffff, 0.3);
   sun.fillCircle(GAME.WIDTH - 150, 110, 52);
 
+  if (theme.stars) {
+    // Signal motes: a seeded scatter so every level of a theme looks the same.
+    const stars = scene.add
+      .graphics()
+      .setScrollFactor(0.05)
+      .setDepth(DEPTH.hills - 2);
+    let s = 17;
+    const rand = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const span = widthPx * 0.05 + GAME.WIDTH;
+    for (let i = 0; i < 90; i++) {
+      const size = rand() < 0.15 ? 2 : 1;
+      stars.fillStyle(rand() < 0.3 ? theme.accent : 0xffffff, 0.35 + rand() * 0.5);
+      stars.fillRect(rand() * span, rand() * GAME.HEIGHT * 0.7, size, size);
+    }
+    // Faint horizontal "scanlines" sell the broadcast look.
+    const scan = scene.add
+      .graphics()
+      .setScrollFactor(0)
+      .setDepth(DEPTH.hills - 1);
+    scan.fillStyle(theme.accent, 0.035);
+    for (let y = 0; y < GAME.HEIGHT; y += 6) scan.fillRect(0, y, GAME.WIDTH, 2);
+  }
+
   const farWidth = widthPx * 0.25 + GAME.WIDTH;
   const far = scene.add.graphics().setScrollFactor(0.25).setDepth(DEPTH.hills);
   far.fillStyle(theme.hillFar, 1);

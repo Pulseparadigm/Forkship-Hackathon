@@ -1,14 +1,18 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
+import { resolveTheme } from '@/config/theme';
 import { createEntity } from '@/core/Registry';
 import { TEX } from '@/core/textures';
 import { levelHeight, levelWidth, kindForChar } from '@/data/legend';
 import { Spring } from '@/entities/Spring';
 import { Spikes } from '@/entities/Spikes';
-import { tileCenter } from '@/utils/math';
+import { rectOverlapsGrid, tileCenter } from '@/utils/math';
 import type { GameScene } from '@/scenes/GameScene';
 import type { Goal } from '@/entities/Goal';
-import type { LevelDef, TileKind } from '@/types';
+import type { LevelDef, Phase, TileKind } from '@/types';
+
+/** The tile kind that is solid in each phase. */
+const PHASE_KIND: Record<Phase, TileKind> = { 0: 'phaseA', 1: 'phaseB' };
 
 /**
  * Turns a level definition into a playable world.
@@ -30,10 +34,16 @@ export class LevelManager {
 
   readonly solids: Phaser.Physics.Arcade.StaticGroup;
   readonly oneways: Phaser.Physics.Arcade.StaticGroup;
+  /** Signal blocks: index 0 is solid in phase 0 (A), index 1 in phase 1 (B). */
+  readonly phaseGroups: [Phaser.Physics.Arcade.StaticGroup, Phaser.Physics.Arcade.StaticGroup];
 
   goal?: Goal;
+  /** The current signal phase. Change it with `setPhase`. */
+  phase: Phase = 0;
 
   private solidGrid = new Set<string>();
+  private phaseGrids: [Set<string>, Set<string>] = [new Set(), new Set()];
+  private phaseImages: [Phaser.GameObjects.Image[], Phaser.GameObjects.Image[]] = [[], []];
   private spawned: Phaser.GameObjects.GameObject[] = [];
 
   constructor(
@@ -48,14 +58,47 @@ export class LevelManager {
 
     this.solids = scene.physics.add.staticGroup();
     this.oneways = scene.physics.add.staticGroup();
+    this.phaseGroups = [scene.physics.add.staticGroup(), scene.physics.add.staticGroup()];
   }
 
-  build(): void {
+  /** True when the level contains any phase blocks at all. */
+  get hasPhaseBlocks(): boolean {
+    return this.phaseGrids[0].size + this.phaseGrids[1].size > 0;
+  }
+
+  build(startPhase: Phase = 0): void {
+    this.phase = startPhase;
     this.buildTiles();
     this.buildBodies();
     this.spawnObjects();
 
     this.scene.physics.world.setBounds(0, 0, this.widthPx, this.heightPx);
+    this.setPhase(startPhase, false);
+  }
+
+  /** Swap the visuals of the phase blocks. Colliders are toggled by GameScene. */
+  setPhase(phase: Phase, animate = true): void {
+    this.phase = phase;
+    ([0, 1] as Phase[]).forEach((p) => {
+      const solid = p === phase;
+      const key =
+        p === 0 ? (solid ? TEX.phaseA : TEX.phaseAGhost) : solid ? TEX.phaseB : TEX.phaseBGhost;
+      for (const image of this.phaseImages[p]) {
+        image.setTexture(key);
+        if (animate && solid) {
+          image.setScale(0.7);
+          this.scene.tweens.add({ targets: image, scale: 1, duration: 140, ease: 'Back.easeOut' });
+        }
+      }
+    });
+  }
+
+  /**
+   * Would the given pixel rectangle overlap a block of `phase` if it became
+   * solid? Used to refuse a phase shift that would crush the player.
+   */
+  phaseOverlaps(phase: Phase, left: number, top: number, right: number, bottom: number): boolean {
+    return rectOverlapsGrid(this.phaseGrids[phase], this.tileSize, left, top, right, bottom);
   }
 
   /** Tile coordinates -> centre of that tile, in pixels. */
@@ -67,7 +110,8 @@ export class LevelManager {
   isSolidAt(px: number, py: number): boolean {
     const col = Math.floor(px / this.tileSize);
     const row = Math.floor(py / this.tileSize);
-    return this.solidGrid.has(`${col},${row}`);
+    const key = `${col},${row}`;
+    return this.solidGrid.has(key) || this.phaseGrids[this.phase].has(key);
   }
 
   private kindAt(x: number, y: number): TileKind | null {
@@ -78,6 +122,10 @@ export class LevelManager {
   }
 
   private buildTiles(): void {
+    const circuit = resolveTheme(this.def.theme).tiles === 'circuit';
+    const topTex = circuit ? TEX.tileCircuitTop : TEX.tileGrass;
+    const fillTex = circuit ? TEX.tileCircuit : TEX.tileDirt;
+
     for (let y = 0; y < this.heightTiles; y++) {
       for (let x = 0; x < this.widthTiles; x++) {
         const kind = this.kindAt(x, y);
@@ -90,9 +138,7 @@ export class LevelManager {
           case 'solid': {
             this.solidGrid.add(`${x},${y}`);
             const exposedTop = this.kindAt(x, y - 1) !== 'solid';
-            this.scene.add
-              .image(px, py, exposedTop ? TEX.tileGrass : TEX.tileDirt)
-              .setDepth(DEPTH.tiles);
+            this.scene.add.image(px, py, exposedTop ? topTex : fillTex).setDepth(DEPTH.tiles);
             break;
           }
           case 'oneway':
@@ -104,6 +150,15 @@ export class LevelManager {
           case 'spring':
             this.spawned.push(new Spring(this.scene, px, py));
             break;
+          case 'phaseA':
+          case 'phaseB': {
+            const p: Phase = kind === 'phaseA' ? 0 : 1;
+            this.phaseGrids[p].add(`${x},${y}`);
+            this.phaseImages[p].push(
+              this.scene.add.image(px, py, p === 0 ? TEX.phaseA : TEX.phaseB).setDepth(DEPTH.tiles),
+            );
+            break;
+          }
         }
       }
     }
@@ -117,10 +172,17 @@ export class LevelManager {
     for (let y = 0; y < this.heightTiles; y++) {
       this.buildRunsInRow(y, 'solid', false);
       this.buildRunsInRow(y, 'oneway', true);
+      this.buildRunsInRow(y, PHASE_KIND[0], false, this.phaseGroups[0]);
+      this.buildRunsInRow(y, PHASE_KIND[1], false, this.phaseGroups[1]);
     }
   }
 
-  private buildRunsInRow(y: number, kind: TileKind, oneWay: boolean): void {
+  private buildRunsInRow(
+    y: number,
+    kind: TileKind,
+    oneWay: boolean,
+    target?: Phaser.Physics.Arcade.StaticGroup,
+  ): void {
     let runStart = -1;
 
     const close = (endExclusive: number) => {
@@ -140,7 +202,7 @@ export class LevelManager {
         body.checkCollision.right = false;
         this.oneways.add(rect);
       } else {
-        this.solids.add(rect);
+        (target ?? this.solids).add(rect);
       }
       runStart = -1;
     };

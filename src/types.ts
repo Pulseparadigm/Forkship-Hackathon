@@ -6,7 +6,10 @@
  */
 
 /** The kinds of tile the level loader understands. */
-export type TileKind = 'solid' | 'oneway' | 'spike' | 'spring';
+export type TileKind = 'solid' | 'oneway' | 'spike' | 'spring' | 'phaseA' | 'phaseB';
+
+/** The two signal phases. Phase-A tiles are solid in phase 0, phase-B tiles in phase 1. */
+export type Phase = 0 | 1;
 
 /** A point in **tile** units (fractional values are allowed). */
 export interface TilePoint {
@@ -47,9 +50,13 @@ export interface LevelDef {
   objects?: SpawnSpec[];
   /** Short line shown when the level starts. */
   hint?: string;
+  /** Message fragment revealed on the result screen once every cipher shard is found. */
+  cipher?: string;
+  /** Which phase the level starts in. Defaults to 0 (phase A solid). */
+  startPhase?: Phase;
 }
 
-export type ThemeName = 'meadow' | 'cave' | 'dusk';
+export type ThemeName = 'meadow' | 'cave' | 'dusk' | 'static' | 'signal' | 'core';
 
 /** Theme colours + which tile textures to draw. */
 export interface Theme {
@@ -58,6 +65,10 @@ export interface Theme {
   hillNear: number;
   cloud: number;
   accent: number;
+  /** Tile art set. Defaults to `grass`. */
+  tiles?: 'grass' | 'circuit';
+  /** Draw a starfield of tiny signal motes behind the hills. */
+  stars?: boolean;
 }
 
 /** Payloads for the global event bus. Add your own events here. */
@@ -76,6 +87,10 @@ export interface GameEvents {
   'level:complete': { levelId: string; coins: number; score: number; lives: number };
   'game:over': { levelId: string; coins: number; score: number };
   toast: { text: string };
+  'shards:changed': { found: number; total: number };
+  'phase:changed': { phase: Phase };
+  'checkpoint:reached': { x: number; y: number };
+  'dash:changed': { ready: boolean };
   'tuning:changed': { key: string; value: number };
 }
 
@@ -86,4 +101,9 @@ export interface RunResult {
   coins: number;
   score: number;
   lives: number;
+  /** Time spent in the level, ms (excluding pauses). */
+  timeMs?: number;
+  deaths?: number;
+  shards?: number;
+  shardTotal?: number;
 }

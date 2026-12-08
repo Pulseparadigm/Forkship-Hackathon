@@ -30,3 +30,28 @@ export function seededRandom(seed: number): () => number {
     return state / 0xffffffff;
   };
 }
+
+/**
+ * Does a pixel rectangle overlap any tile in `grid` (keys are `"col,row"`)?
+ * Edges are shrunk by 1px so merely touching a tile does not count.
+ * Used to refuse a phase shift that would materialise blocks inside the player.
+ */
+export function rectOverlapsGrid(
+  grid: ReadonlySet<string>,
+  tileSize: number,
+  left: number,
+  top: number,
+  right: number,
+  bottom: number,
+): boolean {
+  const x0 = Math.floor((left + 1) / tileSize);
+  const x1 = Math.floor((right - 1) / tileSize);
+  const y0 = Math.floor((top + 1) / tileSize);
+  const y1 = Math.floor((bottom - 1) / tileSize);
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      if (grid.has(`${x},${y}`)) return true;
+    }
+  }
+  return false;
+}

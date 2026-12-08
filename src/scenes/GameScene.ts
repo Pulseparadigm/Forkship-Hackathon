@@ -4,51 +4,70 @@ import { TUNING } from '@/config/physics';
 import { resolveTheme } from '@/config/theme';
 import { createBackground } from '@/core/background';
 import { bus } from '@/core/EventBus';
-import { TEX } from '@/core/textures';
+import { music, playSfx, toggleMute, unlockAudio } from '@/core/sfx';
+import { PHASE_COLORS, TEX } from '@/core/textures';
 import { createPlayer } from '@/content/player';
+import type { Checkpoint } from '@/entities/Checkpoint';
 import type { Coin } from '@/entities/Coin';
 import type { Enemy } from '@/entities/Enemy';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
 import type { Npc } from '@/entities/Npc';
 import type { Player } from '@/entities/Player';
+import type { Shard } from '@/entities/Shard';
 import type { Spring } from '@/entities/Spring';
 import { getLevel, nextLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
+import { session } from '@/systems/LevelSession';
 import { LevelManager } from '@/systems/LevelManager';
 import { save } from '@/systems/SaveManager';
 import { TuningPanel } from '@/ui/TuningPanel';
-import type { LevelDef, RunResult } from '@/types';
+import type { LevelDef, Phase, RunResult } from '@/types';
 
 export interface WorldGroups {
   coins: Phaser.Physics.Arcade.Group;
+  shards: Phaser.Physics.Arcade.Group;
   enemies: Phaser.Physics.Arcade.Group;
   npcs: Phaser.Physics.Arcade.StaticGroup;
   springs: Phaser.Physics.Arcade.StaticGroup;
   hazards: Phaser.Physics.Arcade.StaticGroup;
+  checkpoints: Phaser.Physics.Arcade.StaticGroup;
   platforms: Phaser.Physics.Arcade.Group;
 }
 
-interface GameSceneData {
+export interface GameSceneData {
   levelId?: string;
+  /** True when restarting after a death: keep checkpoint, shards, timer. */
+  respawn?: boolean;
 }
 
 /**
  * The level scene: builds the world, owns the player, and resolves every
- * interaction (collect, stomp, hurt, bounce, finish).
+ * interaction (collect, stomp, hurt, bounce, phase shift, finish).
  *
- * Deliberately flat — you can read it top to bottom. Systems live in
- * `src/systems` so this file stays about *rules*, not plumbing.
+ * Systems live in `src/systems` so this file stays about *rules*, not plumbing.
  */
 export class GameScene extends Phaser.Scene {
   groups!: WorldGroups;
   level!: LevelManager;
   player!: Player;
   levelDef!: LevelDef;
+  /** How many cipher shards this level hides. */
+  shardTotal = 0;
+  /** Phase shifting only exists in levels that use it. */
+  phaseEnabled = false;
 
   private finished = false;
   private dying = false;
   private tuning?: TuningPanel;
+  private nextPhaseAt = 0;
+  private wasGrounded = true;
+  private lastFallSpeed = 0;
+  /** Colliders for each phase's blocks; only the current phase's are active. */
+  private phaseColliders: [Phaser.Physics.Arcade.Collider[], Phaser.Physics.Arcade.Collider[]] = [
+    [],
+    [],
+  ];
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
 
@@ -64,50 +83,74 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    const respawning = Boolean(data.respawn) && session.isContinuing(def.id);
+    if (!respawning) session.begin(def.id);
+
     this.levelDef = def;
     this.finished = false;
     this.dying = false;
+    this.nextPhaseAt = 0;
+    this.wasGrounded = true;
     this.platformPrev.clear();
+    this.phaseColliders = [[], []];
     gameState.startLevel(def.id);
     input.clearTransient();
 
+    // A hitstop may have been cut short by a restart.
+    this.physics.world.resume();
     this.physics.world.gravity.y = TUNING.gravity;
+
+    const objects = def.objects ?? [];
+    this.shardTotal = objects.filter((o) => o.type === 'shard').length;
 
     const theme = resolveTheme(def.theme);
     createBackground(this, theme, (def.map[0]?.length ?? 0) * GAME.TILE_SIZE);
 
     this.groups = {
       coins: this.physics.add.group({ allowGravity: false }),
+      shards: this.physics.add.group({ allowGravity: false }),
       enemies: this.physics.add.group(),
       npcs: this.physics.add.staticGroup(),
       springs: this.physics.add.staticGroup(),
       hazards: this.physics.add.staticGroup(),
+      checkpoints: this.physics.add.staticGroup(),
       platforms: this.physics.add.group({ allowGravity: false }),
     };
 
-    this.level = new LevelManager(this, def);
-    this.level.build();
+    const startPhase: Phase =
+      respawning && session.checkpoint ? session.checkpointPhase : (def.startPhase ?? 0);
 
-    const spawn = this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
+    this.level = new LevelManager(this, def);
+    this.level.build(startPhase);
+    this.phaseEnabled = this.level.hasPhaseBlocks || objects.some((o) => o.type === 'enemy.glitch');
+
+    const spawn =
+      respawning && session.checkpoint
+        ? session.checkpoint
+        : this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
     this.player = createPlayer(this, spawn.x, spawn.y);
 
     this.setupCamera();
     this.setupCollisions();
+    this.applyPhaseColliders();
 
     // HUD is a parallel scene so it never scrolls or fades with the camera.
-    this.scene.launch(SCENES.HUD, { levelId: def.id });
+    this.scene.launch(SCENES.HUD, { levelId: def.id, respawn: respawning });
     this.scene.bringToTop(SCENES.HUD);
 
     bus.emit('level:started', {
       levelId: def.id,
       name: def.name,
-      hint: def.hint,
+      hint: respawning ? undefined : def.hint,
       lives: gameState.lives,
       coins: gameState.coins,
       score: gameState.score,
     });
 
     this.bindKeys();
+    unlockAudio();
+    music.start();
+    music.duck(false);
 
     this.events.once('shutdown', () => {
       this.scene.stop(SCENES.HUD);
@@ -124,8 +167,13 @@ export class GameScene extends Phaser.Scene {
 
     if (this.finished || this.dying) return;
 
+    session.tick(delta);
+
+    if (input.consumePhase() && this.phaseEnabled) this.tryPhaseShift(time);
+
     this.player.update(time, delta);
     this.carryRiders();
+    this.landingDust();
 
     if (this.player.y > this.level.heightPx + 120) this.killPlayer();
   }
@@ -150,8 +198,20 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.groups.enemies, this.groups.platforms);
     this.physics.add.collider(this.groups.enemies, this.groups.enemies);
 
+    ([0, 1] as Phase[]).forEach((p) => {
+      const blocks = this.level.phaseGroups[p];
+      this.phaseColliders[p].push(
+        this.physics.add.collider(this.player, blocks),
+        this.physics.add.collider(this.groups.enemies, blocks),
+      );
+    });
+
     this.physics.add.overlap(this.player, this.groups.coins, (_p, object) => {
       this.handleCoin(object as Coin);
+    });
+
+    this.physics.add.overlap(this.player, this.groups.shards, (_p, object) => {
+      this.handleShard(object as Shard);
     });
 
     this.physics.add.overlap(this.player, this.groups.enemies, (_p, object) => {
@@ -166,6 +226,10 @@ export class GameScene extends Phaser.Scene {
       this.handleSpring(object as Spring);
     });
 
+    this.physics.add.overlap(this.player, this.groups.checkpoints, (_p, object) => {
+      this.handleCheckpoint(object as Checkpoint);
+    });
+
     this.physics.add.overlap(this.player, this.groups.npcs, (_p, object) => {
       (object as Npc).talk(this.time.now);
     });
@@ -178,14 +242,57 @@ export class GameScene extends Phaser.Scene {
   }
 
   private bindKeys(): void {
+    this.input.keyboard?.on('keydown', () => unlockAudio());
     this.input.keyboard?.on('keydown-ESC', () => this.pauseGame());
     this.input.keyboard?.on('keydown-P', () => this.pauseGame());
     this.input.keyboard?.on('keydown-R', () => {
       if (!this.finished) this.scene.restart({ levelId: this.levelDef.id });
     });
+    this.input.keyboard?.on('keydown-M', () => {
+      const muted = toggleMute();
+      bus.emit('toast', { text: muted ? 'Sound off  (M)' : 'Sound on  (M)' });
+    });
     this.input.keyboard?.on('keydown-BACKTICK', () => {
       if (!this.tuning) this.tuning = new TuningPanel(this);
       this.tuning.toggle();
+    });
+  }
+
+  /* -------------------------------------------------------- phase shift */
+
+  /**
+   * Swap which signal blocks are solid. Refused (with feedback) if the
+   * incoming blocks would appear inside the player.
+   */
+  private tryPhaseShift(time: number): void {
+    if (time < this.nextPhaseAt) return;
+    const next: Phase = this.level.phase === 0 ? 1 : 0;
+    const body = this.player.body;
+
+    if (this.level.phaseOverlaps(next, body.left, body.top, body.right, body.bottom)) {
+      playSfx('jammed');
+      this.cameras.main.shake(90, 0.003);
+      this.player.setTint(0xffffff);
+      this.time.delayedCall(90, () => this.player.clearTint());
+      this.nextPhaseAt = time + 150;
+      return;
+    }
+
+    this.nextPhaseAt = time + TUNING.phaseCooldownMs;
+    this.level.setPhase(next);
+    this.applyPhaseColliders();
+    playSfx('phase');
+
+    const color = next === 0 ? PHASE_COLORS.a : PHASE_COLORS.b;
+    const rgb = Phaser.Display.Color.IntegerToRGB(color);
+    this.cameras.main.flash(110, rgb.r, rgb.g, rgb.b, true);
+    this.ring(this.player.x, this.player.y, color);
+    bus.emit('phase:changed', { phase: next });
+  }
+
+  private applyPhaseColliders(): void {
+    ([0, 1] as Phase[]).forEach((p) => {
+      for (const collider of this.phaseColliders[p]) collider.active = p === this.level.phase;
     });
   }
 
@@ -194,11 +301,37 @@ export class GameScene extends Phaser.Scene {
   private handleCoin(coin: Coin): void {
     if (!coin.collect()) return;
     gameState.addCoin();
+    playSfx('coin');
     this.burst(coin.x, coin.y, 0xffd166, 6);
   }
 
+  private handleShard(shard: Shard): void {
+    if (!shard.collect()) return;
+    session.collectShard(shard.key);
+    gameState.addScore(250);
+    playSfx('shard');
+    this.burst(shard.x, shard.y, 0x7ef2d0, 16);
+    this.cameras.main.flash(120, 126, 242, 208, true);
+    const found = session.shards.size;
+    bus.emit('shards:changed', { found, total: this.shardTotal });
+    bus.emit('toast', {
+      text:
+        found >= this.shardTotal
+          ? `Cipher complete! ${found}/${this.shardTotal}: this sector's message is decoded.`
+          : `Cipher shard ${found}/${this.shardTotal}`,
+    });
+  }
+
+  private handleCheckpoint(checkpoint: Checkpoint): void {
+    if (!checkpoint.activate()) return;
+    playSfx('checkpoint');
+    this.burst(checkpoint.x, checkpoint.y - 56, 0x7ef2d0, 10);
+    bus.emit('checkpoint:reached', { x: checkpoint.spawnX, y: checkpoint.spawnY });
+    bus.emit('toast', { text: 'Relay beacon online: you will respawn here.' });
+  }
+
   private handleEnemy(enemy: Enemy): void {
-    if (!enemy.alive) return;
+    if (!enemy.alive || !enemy.isTangible()) return;
 
     const player = this.player;
     const stomping = player.body.velocity.y > 40 && player.body.bottom <= enemy.body.top + 18;
@@ -207,13 +340,16 @@ export class GameScene extends Phaser.Scene {
       enemy.kill();
       player.bounce();
       gameState.addScore(enemy.points);
+      playSfx('stomp');
       this.burst(enemy.x, enemy.y, 0x9a6cff, 8);
       this.cameras.main.shake(70, 0.0035);
+      this.hitstop(55);
       return;
     }
 
     if (!player.hurt(enemy.x, this.time.now)) return;
     this.burst(player.x, player.y, 0xff6b6b, 5);
+    this.hitstop(70);
     if (!gameState.loseLife()) this.gameOver();
   }
 
@@ -223,6 +359,7 @@ export class GameScene extends Phaser.Scene {
     if (player.body.velocity.y < -50 || !spring.canTrigger()) return;
     spring.trigger();
     player.springBounce();
+    playSfx('spring');
     this.burst(spring.x, spring.y - 8, 0xff8ba5, 6);
   }
 
@@ -233,11 +370,13 @@ export class GameScene extends Phaser.Scene {
     this.dying = true;
 
     this.player.kill();
+    session.recordDeath();
+    playSfx('die');
     const alive = gameState.loseLife();
     this.cameras.main.shake(140, 0.009);
 
     this.time.delayedCall(780, () => {
-      if (alive) this.scene.restart({ levelId: this.levelDef.id });
+      if (alive) this.scene.restart({ levelId: this.levelDef.id, respawn: true });
       else this.gameOver();
     });
   }
@@ -257,6 +396,8 @@ export class GameScene extends Phaser.Scene {
     save.recordBest(this.levelDef.id, {
       coins: gameState.levelCoins,
       score: gameState.score,
+      shards: session.shards.size,
+      timeMs: Math.round(session.elapsedMs),
     });
 
     const next = nextLevel(this.levelDef.id);
@@ -269,6 +410,7 @@ export class GameScene extends Phaser.Scene {
       lives: gameState.lives,
     });
 
+    playSfx('win');
     this.burst(this.player.x, this.player.y - 24, 0x7ef2d0, 18);
     this.cameras.main.flash(180, 255, 255, 255);
 
@@ -285,6 +427,10 @@ export class GameScene extends Phaser.Scene {
       coins: gameState.coins,
       score: gameState.score,
       lives: outcome === 'gameover' ? 0 : gameState.lives,
+      timeMs: session.elapsedMs,
+      deaths: session.deaths,
+      shards: session.shards.size,
+      shardTotal: this.shardTotal,
     };
 
     this.scene.stop(SCENES.HUD);
@@ -337,6 +483,47 @@ export class GameScene extends Phaser.Scene {
   }
 
   /* ------------------------------------------------------------ effects */
+
+  /** A puff of dust when landing from a real fall. */
+  private landingDust(): void {
+    const body = this.player.body;
+    const grounded = body.blocked.down;
+    if (grounded && !this.wasGrounded && this.lastFallSpeed > 420) {
+      const emitter = this.add.particles(this.player.x, body.bottom, TEX.particle, {
+        speed: { min: 30, max: 90 },
+        angle: { min: 180, max: 360 },
+        lifespan: 260,
+        gravityY: 200,
+        scale: { start: 0.6, end: 0 },
+        alpha: { start: 0.7, end: 0 },
+        tint: 0xc9d6e8,
+        emitting: false,
+      });
+      emitter.setDepth(DEPTH.effects);
+      emitter.explode(6);
+      this.time.delayedCall(400, () => emitter.destroy());
+    }
+    this.wasGrounded = grounded;
+    this.lastFallSpeed = grounded ? 0 : Math.max(0, body.velocity.y);
+  }
+
+  /** Freeze physics for a few ms so hits land with weight. */
+  private hitstop(ms: number): void {
+    this.physics.world.pause();
+    this.time.delayedCall(ms, () => this.physics.world.resume());
+  }
+
+  private ring(x: number, y: number, color: number): void {
+    const ring = this.add.circle(x, y, 10).setStrokeStyle(3, color, 0.9).setDepth(DEPTH.effects);
+    this.tweens.add({
+      targets: ring,
+      scale: 9,
+      alpha: 0,
+      duration: 360,
+      ease: 'Cubic.easeOut',
+      onComplete: () => ring.destroy(),
+    });
+  }
 
   private burst(x: number, y: number, tint: number, quantity: number): void {
     const emitter = this.add.particles(x, y, TEX.particle, {

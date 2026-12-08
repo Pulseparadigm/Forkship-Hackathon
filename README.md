@@ -1,126 +1,126 @@
-# Decodify: Decode December Online Preliminary Starter
+# Decodify: Decode the Static
 
-Decodify is a 2D Phaser 3 + TypeScript platformer starter kit for the **Decode December: Online Preliminary Hackathon** (5 hours, top 50 teams qualify for the Onsite Final).
+**Decodify** is a 2D platformer about a broadcast that is falling apart. You play **Pix**, a small decoder robot sent into a radio signal that has been split in two. Cross five sectors, flip the world between its **cyan** and **pink** phases, and collect the **cipher shards** that decode the last clear message.
 
-Two levels, three lives, coins, stompable enemies, springs, moving platforms, NPCs with dialogue, a level validator, and a live physics tuning panel already work out of the box. Every feature is either JSON data or a small module you can extend.
-
-## Prerequisites and quickstart
-
-Install **Node 22.12+ LTS** before the hackathon starts (`node -v` to verify).
+Built for the **Decode December: Online Preliminary Hackathon** on the Decodify starter (Phaser 3 + TypeScript + Vite).
 
 ```bash
 npm install
-npm run dev
+npm run dev        # open the printed URL, press Enter twice
+npm run check      # identity check + secret scan + validate + typecheck + tests + build
 ```
 
-On Windows PowerShell, if `npm` fails with a script execution policy error, run `npm.cmd` (or use Command Prompt or Git Bash). Open the printed URL, press Enter twice, and play.
+On Windows PowerShell, use `npm.cmd` if script execution is blocked. Node **22.12+** is required.
 
-## Keep the name
-
-The game must remain named **Decodify** across the title screen, browser tab (`index.html`), this README heading, and `package.json`. Change the levels, hero, story, mechanics, art, and audio, but keep the name so judging compares every team against the same baseline.
+---
 
 ## Controls
 
-| Action | Keys |
-| :--- | :--- |
-| Move | `A` / `D` or Left / Right |
-| Jump | `Space`, `W`, `Z`, or Up |
-| Pause | `Esc` or `P` |
-| Restart level | `R` |
-| Unlock all levels (Level Select) | `U` |
-| Tuning panel | `~` (backtick) |
-| Erase saved progress | `R` twice on the title screen |
+| Action                                       | Keys                                            |
+| :------------------------------------------- | :---------------------------------------------- |
+| Move                                         | `A` / `D` or `←` / `→`                          |
+| Jump (hold for higher)                       | `Space`, `W`, `Z`, or `↑`                       |
+| **Dash** (once per airtime)                  | `C`, `Shift`, or `K`                            |
+| **Phase shift** (swap cyan/pink)             | `X`, `E`, or `J`                                |
+| Pause / resume                               | `Esc` or `P` (then `Q` to quit, `R` to restart) |
+| Restart level                                | `R`                                             |
+| **Mute / unmute** (remembered)               | `M`                                             |
+| Tuning panel                                 | `` ` `` / `~`                                   |
+| Unlock all levels (Level Select, for judges) | `U`                                             |
+| Quick play from Level Select                 | `1`–`5`                                         |
+| Erase saved progress                         | `R` twice on the title screen                   |
 
-Touch devices get on-screen controls automatically. The base game ships silent on purpose; adding sound and music is [Challenge 11](docs/CHALLENGES.md#challenge-11--give-it-a-voice).
+Touch devices get on-screen buttons for move, jump, dash (`»`) and phase (`◐`).
 
-## Hackathon rules and judging
+---
 
-- **Time and cutoff:** 5 hours. The top 50 teams qualify for the Onsite Final.
-- **AI coding assistants:** Cursor, Copilot, Claude, Codex, and similar tools are allowed. Test and understand every change you submit.
-- **Originality rule:** Copying tutorial examples from [docs/CHALLENGES.md](docs/CHALLENGES.md) (`Bouncer`, `Gem`, `npc.keeper`) unchanged only meets the minimum `R3`/`R4` baseline. High Creativity scores require original mechanics, enemies, level design, or visual identity.
-- **Deliverables:** Your GitHub repository (or project folder), a **2 to 5 minute demo or explanatory video** showing your changes and gameplay, and a short change summary in your README (plus offline AI proof if you implement the AI track; a live URL is optional).
+## What changed from the starter
 
-### Scoring rubric (100% Base + Up to 15% Bonus)
+### New levels (World 2: The Static)
 
-| Criterion | Weight | What judges look for |
-| :--- | :---: | :--- |
-| Gameplay and Fun | 30% | Playable, readable, fair progression, enjoyable for a first-time player |
-| Technical Execution | 25% | Clean data-driven code, zero console errors, passes `npm run check` |
-| Creativity and Identity | 25% | Original mechanics, enemies, level ideas, art, or theme |
-| Craft and Polish | 20% | Controls, visual readability, juice, feedback, audio |
-| AI Integration (Optional Bonus) | Up to +15% | Runtime AI feature (dialogue, levels, cast) with graceful offline fallback |
+| Sector | Name            | What it teaches                                                                                                                                                                                           |
+| :----- | :-------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2-1    | **Signal Lost** | The phase shift. A cyan wall that only disappears when you shift, a pink bridge that only exists after you do, a mid-air shift over a spike pit, and a shard vault you can only enter in the right phase. |
+| 2-2    | **Crosstalk**   | The dash and the laser gates. A dash gap, a corridor of three lasers firing as a wave you can follow, a pink/cyan stepping-stone pit, and a wide dash jump through a pulsing laser.                       |
+| 2-3    | **The Core**    | Everything at once, vertically. A transmitter tower climb with mid-air phase hops, a laser ledge, a phase-bound enemy, spike floors and an optional dash branch to the hidden third shard.                |
 
-A strong non-AI game competes at full 100% weight. If you add AI, the game must still boot and finish with the AI gateway switched off.
+World 1 is reworked too. **1-1 First Contact** and **1-2 Interference** now have new names, story NPCs, three cipher shards each and a cipher message.
 
-## What is in the box
+### Original mechanics and entities
 
-- **1-1 "First Steps"** and **1-2 "The Toolkit"**, plus `_template.json` for new levels.
-- **Procedural canvas art** in `src/core/textures.ts`, plus ready-to-load PNG examples in `public/assets/`.
-- **Live tuning panel** (`~`) to adjust gravity, jump height, and acceleration during play.
-- **Level validator** (`npm run validate`) checking ragged maps, unknown legend characters, spawns inside walls, and missing goals.
-- **Unit and E2E tests** via Vitest and Playwright (`tests/`).
-- **Optional AI seam** in `src/ai/client.ts` (`ask`, `askJson`, `askLines`, `25 s` timeout) wired through Vite's `/llm` dev proxy for FreeLLMAPI or any OpenAI-compatible `/v1` endpoint. Read [docs/AI.md](docs/AI.md) before using it.
+- **Phase shift** (`X`): every `a` tile is solid in phase A and every `b` tile in phase B, and only one set exists at a time. The shift is refused, with a "jammed" buzz and shake, if the incoming blocks would appear inside you, so it can never crush the player. Shifting in mid-air is the core skill.
+- **Signal dash** (`C`): a short burst that ignores gravity and leaves pink after-images. It recharges on landing _and_ on a stomp, so stomp, dash, stomp chains work.
+- **Glitch** (`enemy.glitch`): a corrupted packet that only exists in one phase. In its own colour it is fast, solid and dangerous; in the other phase it is a harmless ghost. Shift to dodge it, or shift to make it real and stomp it.
+- **Drone** (`enemy.drone`): hovers, patrols a lane and bobs on a sine wave, so the stomp window moves.
+- **Laser gate** (`hazard.laser`): pulses on and off and always flickers a warning line first. Lasers have per-gate offsets, so a row of them fires as a wave.
+- **Relay beacon** (`checkpoint`): respawn here after a death, in the phase you were in when you reached it. Shards you already found stay found.
+- **Cipher shards** (`shard`): three per sector. Find all three and the result screen decodes that sector's line of the story; miss one and it stays scrambled.
 
-## Project map
+### Polish and feedback
 
-```text
-src/
-  main.ts                 Phaser config + scene list
-  types.ts                shared, Phaser-free data types
-  ai/client.ts            optional OpenAI-compatible client (unused by default)
-  config/                 game size, depth, physics tuning, themes
-  core/                   event bus, entity registry, procedural art, animations
-  content/                hero spec + custom entity registrations
-  data/legend.ts          map character -> tile kind rules
-  entities/               Player, Enemy, Walker, Coin, Npc, Goal, MovingPlatform
-  levels/                 worlds.ts + world1/*.json
-  scenes/                 Boot, Title, LevelSelect, Game, HUD, Pause, Result
-  systems/                input, save, run state, level builder
-  ui/                     Button, TuningPanel, TouchControls
-  utils/                  math, level validation
-public/
-  assets/                 custom character PNGs
-  audio/                  optional sound files (Challenge 11)
-scripts/
-  validate-levels.ts      level JSON validator
-  verify-submission.ts    one-command pre-submission check (npm run check)
-docs/                     CHALLENGES.md, CHARACTERS.md, AI.md, EXTENDING.md, LEVEL_FORMAT.md, TUNING.md, ASSETS.md, Decodify_Problem_Statement.pdf
-```
+- **Synthesised audio**: jump, coin, shard, stomp, hurt, death, spring, dash, phase shift, jammed shift, checkpoint, laser, win and menu blips, plus a looping chiptune track. Everything is generated with the Web Audio API, so there are no audio files and nothing to fail to load. The music ducks on pause, and `M` mutes and is remembered.
+- **Juice**: hitstop on stomps and hits, a screen flash and shock ring on phase shifts, dash after-images, landing dust, a shard pickup flash and pop-in animation on phase blocks.
+- **HUD**: a run timer, a shard tracker (◆◇◇), a phase indicator that changes colour, a dash-ready indicator, respawn messages with a death count, and hints shown under the top bar so they never cover the play area.
+- **Result screen**: time, shards, coins, score, lives or deaths, the decoded (or scrambled) cipher message, and best time per level.
+- **Level select**: two worlds, with best shards and best time on each card.
+- **New look**: Pix (a recoloured hero with antenna and visor), circuit-board tiles, three night themes (`static`, `signal`, `core`) with stars and scanlines, and a title screen whose colour-split logo glitches like a weak signal.
 
-## Common tasks
+### AI Bonus: the Oracle (works fully offline)
 
-| I want to... | Do this |
-| :--- | :--- |
-| Draw a character | Put art in `public/assets/`, load in `PreloadScene`, point a texture key at it |
-| Change the hero's look | Draw a 256x32 sheet and point `PLAYER_SPEC.texture` at it |
-| Change how the hero moves | Subclass `Player` and return it from `createPlayer` |
-| Add an NPC | Add `"type": "npc.keeper"` in level JSON, or register a type in `src/content/index.ts` |
-| Add an enemy | Copy `Walker`, change `tick()`, register in `src/content/index.ts` |
-| Add a level | Copy `_template.json`, import and add it in `src/levels/worlds.ts` |
-| Change physics feel | Press `~` and tune live, then copy values into `src/config/physics.ts` |
-| Add sound | Follow [CHALLENGES.md](docs/CHALLENGES.md#challenge-11--give-it-a-voice) |
-| Add runtime AI (Bonus) | Follow [docs/AI.md](docs/AI.md) |
+The **Oracle** (`npc.oracle`, the purple NPC at the start of 2-1 and 2-3) is the one character whose lines are written at runtime by a language model. It reacts to **this attempt**: the sector name, how many times you have died (fresh, trying or struggling) and how many shards you have found.
 
-## Scripts and submission check
+- **What the model decides:** the wording of three short lines.
+- **What the game guarantees:**
+  - The Oracle always speaks its authored lines first.
+  - The request never blocks play; it runs in the background with the client's 25 s timeout.
+  - Replies are sanitised: quotes and markdown are stripped, chatty preambles are dropped, lines are capped at 3 and at 90 characters each, and an empty reply is discarded.
+  - Results are cached per situation, so a respawn never asks again.
+- **Offline behaviour:** with no `VITE_AI_BASE_URL` in `.env.local`, the game makes **no network requests at all**: no console errors, and the authored lines are used. If an endpoint is configured but down, slow or returns garbage, the result is the same: authored lines and no crash or stall.
+- When live lines arrive, the Oracle's name tag changes to **"Oracle ◉ live"** so you can see it on screen.
 
-Run `npm run check` before submitting. It verifies that the `Decodify` name is intact, checks `src/` for hardcoded API keys, and runs `validate`, `typecheck`, `test`, and `build`.
+To try it: `cp .env.example .env.local`, fill in your OpenAI-compatible gateway (see [docs/AI.md](docs/AI.md)), and restart `npm run dev`. You can also open the page with `?ai=1` to force it on for a single session.
 
-| Command | What it does |
-| :--- | :--- |
-| `npm run dev` | Start Vite dev server with hot reload |
-| `npm run check` | Run Decodify identity check, secret scan, `validate`, `typecheck`, `test`, and `build` |
-| `npm run build` | Type-check and build static files into `dist/` |
-| `npm run preview` | Serve the production build locally |
-| `npm run typecheck` | Run `tsc --noEmit` |
-| `npm test` | Run Vitest unit tests |
-| `npm run test:e2e` | Run Playwright smoke test (`npx playwright install chromium` once) |
-| `npm run validate` | Validate every level JSON |
-| `npm run format` | Run Prettier across the project |
+Code: [src/ai/oracle.ts](src/ai/oracle.ts) (prompt, guard, cache) and the `npc.oracle` factory in [src/content/index.ts](src/content/index.ts).
 
-## Deploying (optional)
+---
 
-`vite.config.ts` sets `base: './'`, so `dist/` works on Vercel, Netlify, or GitHub Pages. Never commit `.env.local` or put real provider keys in `VITE_` variables.
+## Architecture notes
 
-## Note for organizers and judges
+| Piece                                                                                                 | Where                                                                                 |
+| :---------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------ |
+| Phase blocks (tiles, merged bodies, colliders toggled per phase, "would this crush the player" check) | [src/systems/LevelManager.ts](src/systems/LevelManager.ts), `GameScene.tryPhaseShift` |
+| Dash (a `Player` subclass, no changes to the base controller's movement)                              | [src/content/player.ts](src/content/player.ts)                                        |
+| Per-attempt state that survives a respawn (checkpoint, shards, deaths, timer)                         | [src/systems/LevelSession.ts](src/systems/LevelSession.ts)                            |
+| New entities, registered through the starter's entity registry                                        | [src/entities/](src/entities/), [src/content/index.ts](src/content/index.ts)          |
+| Synth audio and music sequencer                                                                       | [src/core/sfx.ts](src/core/sfx.ts)                                                    |
+| Generated art (tiles, phase blocks, Drone, Glitch, shard, beacon, Pix)                                | [src/core/textures.ts](src/core/textures.ts)                                          |
+| Levels                                                                                                | [src/levels/world2/](src/levels/world2/)                                              |
 
-Read [docs/Decodify_Problem_Statement.pdf](docs/Decodify_Problem_Statement.pdf) and [docs/CHALLENGES.md](docs/CHALLENGES.md) before kickoff. On Level Select, press **`U`** to unlock every level in a team's build immediately so you can reach custom levels in seconds.
+New level-JSON fields: `"startPhase": 0 | 1`, `"cipher": "..."`, legend kinds `phaseA` / `phaseB`, and objects `enemy.glitch` (`"phase": "a" | "b"`), `enemy.drone` (`range`, `speed`, `bob`), `hazard.laser` (`length`, `onMs`, `offMs`, `offset`), `checkpoint`, `shard`, `npc.oracle`, `npc.tally`, `npc.relay`. `npm run validate` checks the new fields.
+
+## Tests
+
+- `npm test`: unit tests, including new ones for the level session, the phase-overlap safety check, the Oracle's reply guard and prompt, best time and shards in saves, and that every shipped level is valid, hides exactly three shards and has a cipher line.
+- `npm run test:e2e` (run `npx playwright install chromium` once):
+  - the starter smoke tests;
+  - World 2 tests: each new level boots, shifts phase, dashes and completes, and death respawns at the beacon;
+  - **reachability probes** that replay real key presses to prove the hardest jumps, mid-air phase hops and the dash gap are possible.
+
+## Asset credits
+
+Everything in this build was made for it, so nothing needs third-party credit:
+
+- **Art:** all sprites, tiles and backgrounds are drawn at runtime with the Canvas API in `src/core/textures.ts` and `src/core/background.ts`. The `public/assets/demo-*.png` files come from the starter and are not used.
+- **Audio:** all sound effects and music are synthesised at runtime with the Web Audio API in `src/core/sfx.ts`. There are no audio files.
+- **Fonts:** system fonts only.
+- **Engine:** [Phaser 3](https://phaser.io) (MIT). Starter kit: Decodify (Decode December).
+
+## For judges
+
+- Press **`U`** on Level Select to unlock every sector, or `1`–`5` to jump straight in.
+- The game is complete with no AI gateway: the Oracle simply uses its authored lines.
+- `npm run check` passes (identity, secret scan, validate, typecheck, tests, build).
+
+## What I would add next
+
+A boss in the Core that alternates phases on its own, a level editor that exports level JSON, and an Oracle that generates a bonus sector's layout, run through `validateLevel` before it is playable.

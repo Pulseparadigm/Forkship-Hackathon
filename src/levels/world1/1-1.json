@@ -1,7 +1,7 @@
 {
   "id": "1-1",
   "world": 1,
-  "name": "First Steps",
+  "name": "First Contact",
   "theme": "meadow",
   "playerStart": {
     "x": 2,
@@ -13,7 +13,7 @@
     "^": "spike",
     "S": "spring"
   },
-  "hint": "Move with A / D or the arrow keys. Jump with Space. Land on enemies to stomp them.",
+  "hint": "Move with A / D or the arrows, jump with Space. Stomp enemies. Find the three \u25c6 cipher shards.",
   "map": [
     "................................................................",
     "................................................................",
@@ -150,9 +150,35 @@
       "y": 14
     },
     {
+      "type": "shard",
+      "x": 28,
+      "y": 10
+    },
+    {
+      "type": "shard",
+      "x": 32,
+      "y": 12
+    },
+    {
+      "type": "shard",
+      "x": 55,
+      "y": 12
+    },
+    {
+      "type": "npc.tally",
+      "x": 5,
+      "y": 14,
+      "lines": [
+        "Oh! A decoder unit. Pix, right? I'm Tally.",
+        "The broadcast is breaking up. Each sector hides three cipher shards.",
+        "Find them all and the message decodes. I'll be counting."
+      ]
+    },
+    {
       "type": "goal",
       "x": 61,
       "y": 14
     }
-  ]
+  ],
+  "cipher": "THIS IS THE LAST CLEAR BROADCAST. IF YOU CAN HEAR IT, FOLLOW."
 }

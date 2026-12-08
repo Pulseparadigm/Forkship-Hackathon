@@ -1,22 +1,24 @@
-import { Player } from '@/entities/Player';
+import Phaser from 'phaser';
+import { DEPTH } from '@/config/game';
+import { TUNING } from '@/config/physics';
+import { bus } from '@/core/EventBus';
+import { playSfx } from '@/core/sfx';
+import { PLAYER_ANIM, Player } from '@/entities/Player';
+import { input } from '@/systems/InputManager';
 import type { GameScene } from '@/scenes/GameScene';
 
 /**
  * ┌──────────────────────────────────────────────────────────────────┐
- * │  YOUR CHARACTER LIVES HERE                                       │
+ * │  PIX, THE DECODER                                                │
  * └──────────────────────────────────────────────────────────────────┘
  *
- * The hero sheet is 8 frames of 32×32 in this order:
+ * The hero sheet is 8 frames of 32×32 in this order (drawn in
+ * src/core/textures.ts → drawHero):
  *
  *   0 idle | 1 2 3 4 run | 5 jump | 6 fall | 7 hurt
  *
- * To use your own art:
- *   1. draw/save a PNG with that exact layout (256×32)
- *   2. load it in PreloadScene:  this.load.spritesheet('my-hero', 'assets/hero.png', { frameWidth: 32, frameHeight: 32 })
- *   3. set `texture: 'my-hero'` below
- *
- * To change abilities, subclass Player and return it from `createPlayer`.
- * docs/EXTENDING.md walks through both.
+ * Pix's signature move is the **signal dash** (C / Shift): a short burst that
+ * ignores gravity. One dash per airtime; landing or stomping recharges it.
  */
 export interface PlayerSpec {
   texture: string;
@@ -32,7 +34,6 @@ export interface PlayerSpec {
 }
 
 export const PLAYER_SPEC: PlayerSpec = {
-  // TODO(workshop): change this to your own spritesheet key (challenge 4).
   texture: 'hero',
   body: { width: 16, height: 24, offsetX: 8, offsetY: 5 },
   anims: {
@@ -45,8 +46,109 @@ export const PLAYER_SPEC: PlayerSpec = {
   runFrameRate: 12,
 };
 
+/** Minimum gap between two dashes, even on the ground. */
+const DASH_COOLDOWN_MS = 260;
+
+export class Decoder extends Player {
+  private dashReady = true;
+  private dashLeft = 0;
+  private dashDir = 1;
+  private nextDashAt = 0;
+  private nextTrailAt = 0;
+
+  get dashing(): boolean {
+    return this.dashLeft > 0;
+  }
+
+  override update(time: number, delta: number): void {
+    if (this.dead) return;
+
+    if (this.dashing) {
+      this.dashLeft -= delta;
+      if (this.dashLeft <= 0 || this.body.blocked.left || this.body.blocked.right) {
+        this.endDash();
+      } else {
+        this.body.setVelocity(this.dashDir * TUNING.dashSpeed, 0);
+        this.leaveTrail(time);
+        return;
+      }
+    }
+
+    if (this.body.blocked.down) this.setDashReady(true);
+
+    if (input.consumeDash() && this.dashReady && time >= this.nextDashAt) {
+      this.startDash(time);
+      return;
+    }
+
+    super.update(time, delta);
+  }
+
+  /** Stomping refills the dash, so chains of stomp → dash → stomp feel great. */
+  override bounce(strength?: number): void {
+    super.bounce(strength);
+    this.setDashReady(true);
+  }
+
+  override hurt(fromX: number, time: number): boolean {
+    if (this.dashing) this.endDash();
+    return super.hurt(fromX, time);
+  }
+
+  override kill(): void {
+    this.dashLeft = 0;
+    super.kill();
+  }
+
+  private startDash(time: number): void {
+    const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    this.dashDir = dir !== 0 ? dir : this.direction;
+    this.setFlipX(this.dashDir < 0);
+    this.dashLeft = TUNING.dashMs;
+    this.nextDashAt = time + DASH_COOLDOWN_MS;
+    this.body.setAllowGravity(false);
+    this.body.setVelocity(this.dashDir * TUNING.dashSpeed, 0);
+    this.play(PLAYER_ANIM.jump, true);
+    if (!this.body.blocked.down) this.setDashReady(false);
+    playSfx('dash');
+    this.nextTrailAt = 0;
+    this.leaveTrail(time);
+  }
+
+  private endDash(): void {
+    this.dashLeft = 0;
+    this.body.setAllowGravity(true);
+    // Keep some momentum so the dash flows into a run.
+    this.body.setVelocityX(this.dashDir * TUNING.maxRun);
+  }
+
+  private setDashReady(ready: boolean): void {
+    if (this.dashReady === ready) return;
+    this.dashReady = ready;
+    bus.emit('dash:changed', { ready });
+  }
+
+  /** Fading after-images in signal pink. */
+  private leaveTrail(time: number): void {
+    if (time < this.nextTrailAt) return;
+    this.nextTrailAt = time + 28;
+    const ghost = this.scene.add
+      .image(this.x, this.y, this.texture.key, this.frame.name)
+      .setFlipX(this.flipX)
+      .setTint(0xff5fa2)
+      .setAlpha(0.55)
+      .setDepth(DEPTH.player - 1)
+      .setBlendMode(Phaser.BlendModes.ADD);
+    this.scene.tweens.add({
+      targets: ghost,
+      alpha: 0,
+      duration: 220,
+      onComplete: () => ghost.destroy(),
+    });
+  }
+}
+
 /** Swap this for your own subclass to change how the hero moves. */
 export function createPlayer(scene: GameScene, x: number, y: number): Player {
-  // TODO(workshop): return your own Player subclass here (challenge 8).
-  return new Player(scene, x, y, PLAYER_SPEC);
+  return new Decoder(scene, x, y, PLAYER_SPEC);
 }

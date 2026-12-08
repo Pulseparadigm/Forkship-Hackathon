@@ -4,6 +4,13 @@ import { Goal } from '@/entities/Goal';
 import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
 import { Walker } from '@/entities/enemies/Walker';
+import { Drone } from '@/entities/enemies/Drone';
+import { Glitch } from '@/entities/enemies/Glitch';
+import { Shard } from '@/entities/Shard';
+import { Checkpoint } from '@/entities/Checkpoint';
+import { Laser } from '@/entities/Laser';
+import { requestOracleLines } from '@/ai/oracle';
+import { session } from '@/systems/LevelSession';
 
 /**
  * ┌──────────────────────────────────────────────────────────────────┐
@@ -45,41 +52,92 @@ registerEntity('npc.keeper', (scene, spec) => {
   });
 });
 
-/* ------------------------------------------------- PARTICIPANT ZONE ___ */
+/* ------------------------------------------------------- Decodify: The Static */
 
-// TODO(workshop): register your NPC here (challenge 1).
-// TODO(workshop): register your enemy here (challenge 2).
-// TODO(workshop): register your collectible here (challenge 6).
-//
-// One line each. The walkthroughs are in docs/CHALLENGES.md.
-//
-// Pattern:
-//   import { MyThing } from '@/entities/MyThing';
-//   registerEntity('my.thing', (scene, spec) => new MyThing(scene, spec.x, spec.y));
+/** Hovering patrol drone. `range` (tiles each side), `speed`, `bob` (px). */
+registerEntity('enemy.drone', (scene, spec) => {
+  return new Drone(scene, spec.x, spec.y, {
+    range: spec.range === undefined ? undefined : Number(spec.range),
+    speed: spec.speed === undefined ? undefined : Number(spec.speed),
+    bob: spec.bob === undefined ? undefined : Number(spec.bob),
+  });
+});
+
+/** Phase-bound enemy. `"phase": "a"` (cyan) or `"b"` (pink). */
+registerEntity('enemy.glitch', (scene, spec) => {
+  return new Glitch(scene, spec.x, spec.y, spec.phase === 'b' ? 1 : 0);
+});
+
+registerEntity('shard', (scene, spec) => new Shard(scene, spec.x, spec.y));
+
+registerEntity('checkpoint', (scene, spec) => new Checkpoint(scene, spec.x, spec.y));
+
+/** Pulsing laser gate. `length` (tiles down), `onMs`, `offMs`, `offset`. */
+registerEntity('hazard.laser', (scene, spec) => {
+  return new Laser(scene, spec.x, spec.y, {
+    length: spec.length === undefined ? undefined : Number(spec.length),
+    onMs: spec.onMs === undefined ? undefined : Number(spec.onMs),
+    offMs: spec.offMs === undefined ? undefined : Number(spec.offMs),
+    offset: spec.offset === undefined ? undefined : Number(spec.offset),
+  });
+});
+
+/* ---- the cast --------------------------------------------------------- */
 
 /**
- * A second NPC type. Copy this pattern for your own characters.
- *
- *   import { Npc } from '@/entities/Npc';
- *
- *   registerEntity('npc.smith', (scene, spec) =>
- *     new Npc(scene, spec.x, spec.y, {
- *       name: 'Smith',
- *       lines: ['I fix things.', 'Mostly things I broke.'],
- *     }),
- *   );
- *
- * Then in any level JSON:
- *
- *   { "type": "npc.smith", "x": 12, "y": 13 }
+ * The Oracle. Speaks its authored `lines` immediately, then (if an AI gateway
+ * is reachable) swaps in lines generated for this exact situation. Offline it
+ * simply keeps the authored lines. See src/ai/oracle.ts.
  */
+registerEntity('npc.oracle', (scene, spec) => {
+  const npc = new Npc(scene, spec.x, spec.y, {
+    name: 'Oracle',
+    lines: Array.isArray(spec.lines)
+      ? spec.lines.map(String)
+      : [
+          '...kzzt... can you hear me?',
+          'Press X. Shift the signal.',
+          'Find the shards. Decode us.',
+        ],
+  });
+  npc.setTint(0xc8b6ff);
+  scene.tweens.add({ targets: npc, alpha: 0.75, duration: 900, yoyo: true, repeat: -1 });
 
-/**
- * Your first enemy. Copy `Walker` (src/entities/enemies/Walker.ts) to a new
- * file, change how it moves, then register it here.
- *
- *   import { MySlime } from '@/entities/enemies/MySlime';
- *   registerEntity('enemy.slime', (scene, spec) => new MySlime(scene, spec.x, spec.y));
- */
+  requestOracleLines(
+    {
+      levelId: scene.levelDef.id,
+      levelName: scene.levelDef.name,
+      deaths: session.deaths,
+      shards: session.shards.size,
+      shardTotal: scene.shardTotal,
+    },
+    (lines) => {
+      if (!npc.active) return;
+      npc.setLines(lines);
+      npc.setLabel('Oracle ◉ live', '#7ef2d0');
+    },
+  );
+  return npc;
+});
+
+/** Tally, the archivist who keeps the shards' story. */
+registerEntity('npc.tally', (scene, spec) => {
+  return new Npc(scene, spec.x, spec.y, {
+    name: 'Tally',
+    lines: Array.isArray(spec.lines)
+      ? spec.lines.map(String)
+      : ['I catalogue lost frequencies.', 'Three shards per sector. I counted.'],
+  }).setTint(0xffd166);
+});
+
+/** Relay, a nervous repeater tower who only half finishes sentences. */
+registerEntity('npc.relay', (scene, spec) => {
+  return new Npc(scene, spec.x, spec.y, {
+    name: 'Relay',
+    lines: Array.isArray(spec.lines)
+      ? spec.lines.map(String)
+      : ['Repeat: do not trust the—', 'Repeat: the lasers keep a—', 'Repeat: rhythm. Rhythm!'],
+  }).setTint(0x7ef2d0);
+});
 
 // Nothing else needed: importing this file runs the registrations.
