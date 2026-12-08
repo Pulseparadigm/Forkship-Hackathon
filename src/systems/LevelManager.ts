@@ -209,6 +209,22 @@ export class LevelManager {
         body.checkCollision.right = false;
         this.oneways.add(rect);
       } else {
+        // Bodies are one per row, so a wall is a stack of bodies. A face that
+        // is buried against more always-there blocks must not collide:
+        // otherwise jumping while pressed into a wall hits the seam between
+        // two rows as if it were a ceiling (the jump died after ~8 px).
+        const covered = (cx: number, cy: number) => {
+          const k = this.kindAt(cx, cy);
+          return k === 'solid' || k === kind;
+        };
+        let below = y + 1 < this.heightTiles;
+        let above = y > 0;
+        for (let x = runStart; x < endExclusive; x++) {
+          if (below && !covered(x, y + 1)) below = false;
+          if (above && !covered(x, y - 1)) above = false;
+        }
+        if (below) body.checkCollision.down = false;
+        if (above) body.checkCollision.up = false;
         (target ?? this.solids).add(rect);
       }
       runStart = -1;

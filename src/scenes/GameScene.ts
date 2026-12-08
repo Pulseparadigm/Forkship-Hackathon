@@ -488,7 +488,8 @@ export class GameScene extends Phaser.Scene {
     const result: RunResult = {
       outcome,
       levelId: this.levelDef.id,
-      coins: gameState.coins,
+      // This level's coins (what its best saves), not the whole run's.
+      coins: gameState.levelCoins,
       score: gameState.score,
       lives: outcome === 'gameover' ? 0 : gameState.lives,
       timeMs: session.elapsedMs,

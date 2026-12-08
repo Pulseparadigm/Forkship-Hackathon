@@ -1,6 +1,6 @@
 # Decodify: QA report
 
-**Build:** `main`, after the QA fixes · **Date:** 2026-12-08 · **Result:** 23 bugs found over three rounds, 23 fixed, all tests green (58 end-to-end, 60 unit).
+**Build:** `main`, after the QA fixes · **Date:** 2026-12-08 · **Result:** 25 bugs found, 25 fixed, all tests green (59 end-to-end, 60 unit).
 
 ## Summary
 
@@ -50,6 +50,8 @@ All five levels were also completed **start to finish, in order**, by a separate
 | BUG-22 | Low | Starter | A new hint vanished early if it replaced an older one. | The old hint's fade-out timer was never cancelled. | Timer cancelled on replace. | QA-37 |
 | BUG-23 | Low | Starter | A level's saved best score included earlier levels' score when reached with "Next". | The best stored the run total. | Bests store the level's own score; the result shows both. | QA-41, unit test |
 
+| BUG-24 | **High** | Starter | Jumping while pressed against a wall barely left the ground (~8 px), e.g. at the 2-tile wall in 1-1. | Solid tiles are one body per row; Arcade treated the seam between two stacked rows as a ceiling. | Faces buried against other solid blocks no longer collide. | QA-44 (8 px without the fix) |
+| BUG-25 | Low | Starter | "Coins collected" on the result screen showed the whole run's coins, not the level's. | The result used `gameState.coins`. | Uses `levelCoins`, matching the saved best. | QA-41 |
 Also added: the game auto-pauses when the window loses focus (QA-40), and `U` keeps the selected card.
 
 ## Test matrix
@@ -65,7 +67,7 @@ Also added: the game auto-pauses when the window loses focus (QA-40), and `U` ke
 | Tools and UI        | QA-23 tuning panel lists the new knobs and is readable · QA-28 hints survive a tuning-panel restart                                                                                                                                                                                                                             | Pass (after BUG-06, 10)     |
 | Levels              | World 2 tests: each of 2-1, 2-2, 2-3 boots, shifts, dashes, completes · checkpoint respawn · full 1-1 → 2-3 autopilot run                                                                                                                                                                                                       | Pass                        |
 | AI (Oracle)         | Offline: no network requests, no console errors, authored lines · Live (mock server): lines replaced, preamble and quotes stripped, "Oracle ◉ live" tag                                                                                                                                                                         | Pass                        |
-| Round 2-3           | QA-29 … QA-43: restarts, game over, drop-through, confirm keys, key re-dispatch, auto-repeat, tuning caps, mute, hints, focus pause, per-level bests                                                                                                                                                                            | Pass (after BUG-12 … 23)    |
+| Round 2-3           | QA-29 … QA-44: restarts, game over, drop-through, confirm keys, key re-dispatch, auto-repeat, tuning caps, mute, hints, focus pause, per-level bests                                                                                                                                                                            | Pass (after BUG-12 … 25)    |
 | Submission gate     | `npm run check`                                                                                                                                                                                                                                                                                                                 | Pass                        |
 
 ## Known limitations (not bugs, left as is)
@@ -79,5 +81,5 @@ Also added: the game auto-pauses when the window loses focus (QA-40), and `U` ke
 ```bash
 npm run check                       # gate: identity, secrets, levels, types, unit tests, build
 npx playwright install chromium     # once
-npm run test:e2e                    # all 58 end-to-end tests (QA, World 2, jump probes, smoke)
+npm run test:e2e                    # all 59 end-to-end tests (QA, World 2, jump probes, smoke)
 ```

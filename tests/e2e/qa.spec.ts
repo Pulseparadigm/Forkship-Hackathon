@@ -940,6 +940,8 @@ test.describe('round 2', () => {
     await waitForLevel(page, '1-2');
     await g(page, (s) => s.player.body.reset(s.level.goal.x, s.level.goal.y));
     const second = await waitForResult(page);
+    expect(first.coins).toBe(1);
+    expect(second.coins).toBe(0); // this level's coins, not the run's
     expect(second.score).toBe(first.score); // run total carries over
     expect(second.levelScore).toBe(0); // nothing earned in 1-2 itself
     const best = await page.evaluate(
@@ -1009,5 +1011,26 @@ test.describe('round 3', () => {
     expect(repeat).toBe(true);
     await page.waitForTimeout(200);
     expect(await g(page, (_s, game) => game.scene.isActive('Pause'))).toBe(true);
+  });
+
+  test('QA-44 a jump while pressed into a wall rises fully (no seam ceiling)', async ({ page }) => {
+    await boot(page);
+    await startLevel(page, '1-1');
+    // The 2-tile wall at columns 55-56, rows 13-14: stand just left of it.
+    await place(page, 54, 14);
+    await page.keyboard.down('ArrowRight');
+    await page.waitForTimeout(400);
+    const startY = await g(page, (s) => s.player.body.bottom);
+    await g(page, (s) => {
+      const w = window as any;
+      w.__peak = s.player.body.bottom;
+      s.events.on('update', () => (w.__peak = Math.min(w.__peak, s.player.body.bottom)));
+    });
+    await page.keyboard.down('Space');
+    await page.waitForTimeout(500);
+    await page.keyboard.up('Space');
+    await page.keyboard.up('ArrowRight');
+    const rise = startY - (await page.evaluate(() => (window as any).__peak));
+    expect(rise).toBeGreaterThan(64); // a full jump clears the 2-tile wall (was ~8 px)
   });
 });

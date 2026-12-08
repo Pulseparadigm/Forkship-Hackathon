@@ -103,7 +103,7 @@ New level-JSON fields: `"startPhase": 0 | 1`, `"cipher": "..."`, legend kinds `p
 
 ## Tests
 
-Full QA pass, bug log and test matrix: **[docs/QA_REPORT.md](docs/QA_REPORT.md)** (23 bugs found and fixed over three rounds, each with a regression test).
+Full QA pass, bug log and test matrix: **[docs/QA_REPORT.md](docs/QA_REPORT.md)** (25 bugs found and fixed, each with a regression test).
 
 - `npm test`: unit tests, including new ones for the level session, the phase-overlap safety check, the Oracle's reply guard and prompt, best time and shards in saves, and that every shipped level is valid, hides exactly three shards and has a cipher line.
 - `npm run test:e2e` (run `npx playwright install chromium` once):
