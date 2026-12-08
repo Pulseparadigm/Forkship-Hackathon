@@ -92,6 +92,7 @@ export interface GameEvents {
   'checkpoint:reached': { x: number; y: number };
   'dash:changed': { ready: boolean };
   'tuning:changed': { key: string; value: number };
+  'tuning:toggled': { open: boolean };
 }
 
 /** Result handed to the ResultScene. */

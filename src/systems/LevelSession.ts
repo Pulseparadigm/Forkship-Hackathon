@@ -16,6 +16,8 @@ export class LevelSession {
   checkpoint: TilePoint | null = null;
   checkpointPhase: Phase = 0;
   readonly shards = new Set<string>();
+  /** Coins already picked up this attempt: they do not respawn (no farming). */
+  readonly coins = new Set<string>();
   deaths = 0;
   elapsedMs = 0;
 
@@ -25,6 +27,7 @@ export class LevelSession {
     this.checkpoint = null;
     this.checkpointPhase = 0;
     this.shards.clear();
+    this.coins.clear();
     this.deaths = 0;
     this.elapsedMs = 0;
   }
@@ -54,6 +57,16 @@ export class LevelSession {
   collectShard(key: string): boolean {
     if (this.shards.has(key)) return false;
     this.shards.add(key);
+    return true;
+  }
+
+  hasCoin(key: string): boolean {
+    return this.coins.has(key);
+  }
+
+  collectCoin(key: string): boolean {
+    if (this.coins.has(key)) return false;
+    this.coins.add(key);
     return true;
   }
 

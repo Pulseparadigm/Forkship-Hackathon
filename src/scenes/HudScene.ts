@@ -26,6 +26,7 @@ export class HudScene extends Phaser.Scene {
   private phaseChip?: Phaser.GameObjects.Rectangle;
   private phaseText?: Phaser.GameObjects.Text;
   private dashText?: Phaser.GameObjects.Text;
+  private tuningOpen = false;
   private touch?: TouchControls;
   private unsubscribers: Array<() => void> = [];
   private levelId = '';
@@ -38,6 +39,13 @@ export class HudScene extends Phaser.Scene {
     this.levelId = data.levelId ?? gameState.currentLevelId;
     const level = getLevel(this.levelId);
     const game = this.scene.get(SCENES.GAME) as GameScene;
+    // Scene instances are reused between levels: drop anything left over.
+    this.shardsText = undefined;
+    this.phaseChip = undefined;
+    this.phaseText = undefined;
+    this.dashText = undefined;
+    this.tuningOpen = false;
+    this.unsubscribers = [];
 
     this.add
       .rectangle(0, 0, GAME.WIDTH, 54, 0x0b1220, 0.5)
@@ -144,6 +152,14 @@ export class HudScene extends Phaser.Scene {
       bus.on('score:changed', () => this.refreshStats()),
       bus.on('lives:changed', () => this.refreshStats()),
       bus.on('toast', ({ text }) => this.showToast(text)),
+      bus.on('tuning:toggled', ({ open }) => {
+        // The toast sits where the tuning panel opens: keep it out of the way.
+        this.tuningOpen = open;
+        if (open) {
+          this.tweens.killTweensOf(this.toast);
+          this.toast.setAlpha(0);
+        }
+      }),
       bus.on('shards:changed', () => this.refreshStats(true)),
       bus.on('phase:changed', ({ phase }) => this.setPhase(phase, true)),
       bus.on('dash:changed', ({ ready }) => this.dashText?.setAlpha(ready ? 1 : 0.25)),
@@ -208,6 +224,7 @@ export class HudScene extends Phaser.Scene {
   }
 
   private showToast(text: string): void {
+    if (this.tuningOpen) return;
     this.tweens.killTweensOf(this.toast);
     this.toast.setText(text).setAlpha(0);
 
@@ -225,7 +242,6 @@ export class HudScene extends Phaser.Scene {
 
   private pauseGame(): void {
     if (this.scene.isPaused(SCENES.GAME)) return;
-    this.scene.pause(SCENES.GAME);
-    this.scene.launch(SCENES.PAUSE, { levelId: this.levelId });
+    (this.scene.get(SCENES.GAME) as GameScene).requestPause();
   }
 }

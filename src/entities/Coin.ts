@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
 import { TEX } from '@/core/textures';
+import { session } from '@/systems/LevelSession';
 import type { GameScene } from '@/scenes/GameScene';
 
 /**
@@ -13,10 +14,21 @@ export class Coin extends Phaser.Physics.Arcade.Image {
   declare body: Phaser.Physics.Arcade.Body;
 
   collected = false;
+  /** Identity within the level, so a respawn does not bring it back. */
+  readonly key: string;
 
   constructor(scene: GameScene, x: number, y: number) {
     super(scene, x, y, TEX.coin);
+    this.key = `${x},${y}`;
     scene.add.existing(this);
+
+    if (session.hasCoin(this.key)) {
+      // Already collected earlier in this attempt: leave an invisible stub.
+      this.collected = true;
+      this.setVisible(false);
+      return;
+    }
+
     scene.physics.add.existing(this);
 
     this.setDepth(DEPTH.items);

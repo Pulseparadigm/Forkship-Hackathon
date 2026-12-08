@@ -64,6 +64,9 @@ export class Decoder extends Player {
     if (this.dead) return;
 
     if (this.dashing) {
+      // During a hitstop the world is frozen: freeze the dash with it, or a
+      // stomp-then-dash would lose half its distance.
+      if (this.scene.physics.world.isPaused) return;
       this.dashLeft -= delta;
       if (this.dashLeft <= 0 || this.body.blocked.left || this.body.blocked.right) {
         this.endDash();

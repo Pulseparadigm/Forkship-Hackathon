@@ -91,9 +91,12 @@ export class GameScene extends Phaser.Scene {
     this.dying = false;
     this.nextPhaseAt = 0;
     this.wasGrounded = true;
+    this.lastFallSpeed = 0;
     this.platformPrev.clear();
     this.phaseColliders = [[], []];
     gameState.startLevel(def.id);
+    // Coins picked up before a death stay picked up (see Coin / LevelSession).
+    if (respawning) gameState.levelCoins = session.coins.size;
     input.clearTransient();
 
     // A hitstop may have been cut short by a restart.
@@ -300,6 +303,7 @@ export class GameScene extends Phaser.Scene {
 
   private handleCoin(coin: Coin): void {
     if (!coin.collect()) return;
+    session.collectCoin(coin.key);
     gameState.addCoin();
     playSfx('coin');
     this.burst(coin.x, coin.y, 0xffd166, 6);
@@ -350,7 +354,11 @@ export class GameScene extends Phaser.Scene {
     if (!player.hurt(enemy.x, this.time.now)) return;
     this.burst(player.x, player.y, 0xff6b6b, 5);
     this.hitstop(70);
-    if (!gameState.loseLife()) this.gameOver();
+    if (!gameState.loseLife()) {
+      // The last life went to a hit, not a fall: still a death for the stats.
+      session.recordDeath();
+      this.gameOver();
+    }
   }
 
   private handleSpring(spring: Spring): void {
@@ -437,8 +445,13 @@ export class GameScene extends Phaser.Scene {
     this.scene.start(SCENES.RESULT, result);
   }
 
+  /** Pause unless a death or the level-complete sequence is playing. */
+  requestPause(): void {
+    this.pauseGame();
+  }
+
   private pauseGame(): void {
-    if (this.finished || this.dying) return;
+    if (this.finished || this.dying || !this.scene.isActive()) return;
     this.scene.pause();
     this.scene.launch(SCENES.PAUSE, { levelId: this.levelDef.id });
   }

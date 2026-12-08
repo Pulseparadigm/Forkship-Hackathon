@@ -40,9 +40,12 @@ class InputManager {
     window.addEventListener('blur', this.onBlur);
   }
 
+  // No preventDefault here: Phaser's KeyboardManager ignores events that are
+  // already default-prevented, which silently broke arrow/Space navigation in
+  // the menus. Page scrolling is blocked by Phaser's key captures instead
+  // (see BootScene) and by `overflow: hidden` in index.html.
   private onKeyDown = (event: KeyboardEvent): void => {
     if (CAPTURED.has(event.code)) {
-      event.preventDefault();
       if (event.repeat) return;
       this.held.add(event.code);
       if (JUMP_KEYS.includes(event.code)) this.jumpQueued = true;
@@ -53,7 +56,6 @@ class InputManager {
 
   private onKeyUp = (event: KeyboardEvent): void => {
     if (CAPTURED.has(event.code)) {
-      event.preventDefault();
       this.held.delete(event.code);
     }
   };

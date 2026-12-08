@@ -29,7 +29,8 @@ export class TuningPanel {
     const width = 460;
     const height = 410;
     const x = GAME.WIDTH - width / 2 - 16;
-    const y = height / 2 + 16;
+    // Start below the HUD bar: the HUD is a separate scene drawn on top.
+    const y = height / 2 + 62;
 
     const bg = scene.add
       .rectangle(0, 0, width, height, 0x0b1220, 0.9)
@@ -56,6 +57,7 @@ export class TuningPanel {
     this.open = !this.open;
     this.container.setVisible(this.open);
     if (this.open) this.refresh();
+    bus.emit('tuning:toggled', { open: this.open });
     return this.open;
   }
 
@@ -64,6 +66,7 @@ export class TuningPanel {
   }
 
   destroy(): void {
+    if (this.open) bus.emit('tuning:toggled', { open: false });
     this.scene.input.keyboard?.off('keydown', this.onKey);
     this.container.destroy();
   }

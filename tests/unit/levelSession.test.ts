@@ -48,6 +48,17 @@ describe('LevelSession', () => {
     expect(s.checkpointPhase).toBe(0);
   });
 
+  it('keeps collected coins across a respawn and forgets them on a fresh start', () => {
+    const s = new LevelSession();
+    s.begin('1-1');
+    expect(s.collectCoin('144,464')).toBe(true);
+    expect(s.collectCoin('144,464')).toBe(false);
+    expect(s.isContinuing('1-1')).toBe(true);
+    expect(s.hasCoin('144,464')).toBe(true);
+    s.begin('1-1');
+    expect(s.hasCoin('144,464')).toBe(false);
+  });
+
   it('clamps huge or invalid frame deltas', () => {
     const s = new LevelSession();
     s.begin('x');

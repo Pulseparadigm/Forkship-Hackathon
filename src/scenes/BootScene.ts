@@ -21,6 +21,9 @@ export class BootScene extends Phaser.Scene {
   }
 
   create(): void {
+    // Stop arrows/Space from scrolling the page. Phaser applies captures after
+    // it has dispatched the key, so scenes still receive these keys.
+    this.input.keyboard?.addCapture('UP,DOWN,LEFT,RIGHT,SPACE');
     loadTuningOverrides();
     createGameTextures(this);
     this.scene.start(SCENES.PRELOAD);
@@ -82,6 +85,9 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create(): void {
+    // Reused scene instance: a half-armed reset from a previous visit must not
+    // survive, or a single R would erase progress without confirmation.
+    this.resetArmed = false;
     const theme = resolveTheme('static');
     createBackground(this, theme, GAME.WIDTH);
 

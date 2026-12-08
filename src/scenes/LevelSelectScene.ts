@@ -29,6 +29,10 @@ export class LevelSelectScene extends Phaser.Scene {
   }
 
   create(): void {
+    // Scene instances are reused: without this, every visit (and the `U`
+    // restart) appended five more cards and kept stale, still-locked ones.
+    this.cards = [];
+    this.selected = 0;
     const theme = resolveTheme('static');
     createBackground(this, theme, GAME.WIDTH);
 
@@ -87,6 +91,8 @@ export class LevelSelectScene extends Phaser.Scene {
 
     this.input.keyboard?.on('keydown-LEFT', () => this.move(-1));
     this.input.keyboard?.on('keydown-RIGHT', () => this.move(1));
+    this.input.keyboard?.on('keydown-A', () => this.move(-1));
+    this.input.keyboard?.on('keydown-D', () => this.move(1));
     this.input.keyboard?.on('keydown-ENTER', () => this.startSelected());
     this.input.keyboard?.on('keydown-SPACE', () => this.startSelected());
     this.input.keyboard?.on('keydown-U', () => {

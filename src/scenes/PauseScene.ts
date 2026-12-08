@@ -2,11 +2,12 @@ import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { Button } from '@/ui/Button';
 import { input } from '@/systems/InputManager';
-import { music } from '@/core/sfx';
+import { isMuted, music, toggleMute } from '@/core/sfx';
 
 /** Pause overlay. Runs above the frozen game scene. */
 export class PauseScene extends Phaser.Scene {
   private levelId = '1-1';
+  private muteLabel?: Phaser.GameObjects.Text;
 
   constructor() {
     super(SCENES.PAUSE);
@@ -52,13 +53,30 @@ export class PauseScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
+    this.muteLabel = this.add
+      .text(GAME.WIDTH / 2, 452, isMuted() ? 'Sound: OFF' : 'Sound: ON', {
+        fontFamily: GAME.MONO,
+        fontSize: '12px',
+        color: '#7ef2d0',
+      })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.overlay);
+
     this.input.keyboard?.on('keydown-ESC', () => this.resume());
     this.input.keyboard?.on('keydown-P', () => this.resume());
     this.input.keyboard?.on('keydown-R', () => this.restart());
     this.input.keyboard?.on('keydown-Q', () => this.quit());
+    this.input.keyboard?.on('keydown-M', () => this.mute());
+  }
+
+  private mute(): void {
+    const muted = toggleMute();
+    this.muteLabel?.setText(muted ? 'Sound: OFF' : 'Sound: ON');
   }
 
   private resume(): void {
+    // Anything pressed while paused (jump, dash, phase) must not fire now.
+    input.clearTransient();
     this.scene.resume(SCENES.GAME);
     this.scene.stop();
   }
